@@ -1,0 +1,57 @@
+{
+  "manifest_version": 3,
+  "name": "Job Application Login Auto-Fill",
+  "version": "3.0.0",
+  "description": "Fills and submits sign-in / create-account forms on job sites (Workday, Amazon Jobs, iCIMS, and other sites), including emailed verification codes from Gmail.",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting"
+  ],
+  "content_scripts": [
+    {
+      "js": [
+        "defaults.js",
+        "util.js",
+        "generic.js",
+        "sites/workday.js",
+        "sites/amazon.js",
+        "sites/icims.js",
+        "sites/successfactors.js",
+        "content.js"
+      ],
+      "matches": [
+        "<all_urls>"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    },
+    "default_popup": "popup.html"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "host_permissions": [
+    "https://mail.google.com/*",
+    "https://generativelanguage.googleapis.com/*",
+    "https://api.openai.com/*",
+    "https://api.anthropic.com/*",
+    "https://api.x.ai/*"
+  ],
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  }
+}

@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Settings · Job Login Auto-Fill</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+<div class="shell">
+  <nav class="sidebar" aria-label="Settings areas">
+    <div class="product">
+      <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="1" y="1" width="22" height="22" rx="6" />
+        <path d="M13 7h3.5a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H13" />
+        <path d="M6 12h8m-3-3 3 3-3 3" />
+      </svg>
+      <div>
+        <div class="product-name">Job Login Auto-Fill</div>
+        <div class="product-scope" id="scope">Not set up yet</div>
+      </div>
+    </div>
+    <a href="#account" data-nav="account">Account</a>
+    <a href="#signing-in" data-nav="signing-in">Signing in</a>
+    <a href="#ai" data-nav="ai">AI</a>
+    <a href="#gmail" data-nav="gmail">Gmail</a>
+    <a href="#sites" data-nav="sites">Sites</a>
+    <div class="version" id="version"></div>
+  </nav>
+
+  <main class="canvas">
+    <header class="title-row">
+      <h1 id="title">Account</h1>
+      <span class="stamp" id="saved" aria-live="polite"></span>
+    </header>
+    <p class="subline" id="subline"></p>
+
+    <!-- Account -->
+    <section data-view="account" data-title="Account" data-subline="What the extension types into sign-in and sign-up forms. Changes save as you type.">
+      <div class="row">
+        <div class="row-label">
+          <h2>Sign-in</h2>
+          <p>Used on every job site. Use one password for job sites only, not your email's.</p>
+        </div>
+        <div class="panel">
+          <div class="field">
+            <label for="email">Email</label>
+            <input type="email" id="email" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="field">
+            <label for="password">Password</label>
+            <div class="joined">
+              <input type="password" id="password" autocomplete="off">
+              <button type="button" class="ghost" data-reveal="password">Show</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="row">
+        <div class="row-label">
+          <h2>Sign-up details</h2>
+          <p>Filled in when a site asks for them while creating an account.</p>
+        </div>
+        <div class="panel">
+          <div class="pair">
+            <div class="field">
+              <label for="firstName">First name</label>
+              <input type="text" id="firstName" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="lastName">Last name</label>
+              <input type="text" id="lastName" autocomplete="off">
+            </div>
+          </div>
+          <div class="pair">
+            <div class="field">
+              <label for="phone">Phone</label>
+              <input type="tel" id="phone" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="country">Country</label>
+              <input type="text" id="country" autocomplete="off">
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Signing in -->
+    <section data-view="signing-in" data-title="Signing in" data-subline="What the extension does once a login page opens.">
+      <div class="row">
+        <div class="row-label">
+          <h2>Autofill</h2>
+          <p>The toolbar popup can switch it off for one site.</p>
+        </div>
+        <div class="panel">
+          <label class="switch-row">
+            <span>
+              <span class="switch-title">Fill job-site logins</span>
+              <span class="switch-desc">Email, password and sign-up details, on any site not in your block list.</span>
+            </span>
+            <input type="checkbox" class="switch" id="enabled">
+          </label>
+          <label class="switch-row">
+            <span>
+              <span class="switch-title">Submit when every field is filled</span>
+              <span class="switch-desc">Clicks Sign in, Continue or Create account. Application questions are never submitted.</span>
+            </span>
+            <input type="checkbox" class="switch" id="autoSubmit">
+          </label>
+        </div>
+      </div>
+      <div class="row">
+        <div class="row-label">
+          <h2>Sign in or create</h2>
+          <p>Most job sites need a separate account per company.</p>
+        </div>
+        <div class="panel">
+          <label class="choice">
+            <input type="radio" name="mode" value="auto">
+            <span>
+              <span class="switch-title">Sign in, and create an account if that fails</span>
+              <span class="switch-desc">Recommended. A rejected sign-in leads to the site's New user or Create account link.</span>
+            </span>
+          </label>
+          <label class="choice">
+            <input type="radio" name="mode" value="signin">
+            <span>
+              <span class="switch-title">Only sign in</span>
+              <span class="switch-desc">Stops after a rejected sign-in.</span>
+            </span>
+          </label>
+          <label class="choice">
+            <input type="radio" name="mode" value="create">
+            <span>
+              <span class="switch-title">Always create an account first</span>
+              <span class="switch-desc">For a run of sites you have never used.</span>
+            </span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- AI -->
+    <section data-view="ai" data-title="AI" data-subline="When a sign-in is rejected with wording the extension hasn't seen, AI reads the error and decides whether to create an account.">
+      <div class="row">
+        <div class="row-label">
+          <h2>API keys</h2>
+          <p>Paste a key from any provider. The provider is worked out from the key, the cheapest model that answers is chosen, and the key stays on this computer.</p>
+          <p class="row-summary" id="aiSummary"></p>
+        </div>
+        <div class="panel">
+          <form class="joined" id="addKeyForm" autocomplete="off">
+            <input type="password" id="newKey" placeholder="Paste an API key" aria-label="API key" spellcheck="false">
+            <button type="button" class="ghost" data-reveal="newKey">Show</button>
+            <button type="submit" class="primary" id="addKey">Add key</button>
+          </form>
+          <p class="note" id="keyNote">Gemini (AQ. or AIza), OpenAI (sk-), Anthropic (sk-ant-) or xAI (xai-).</p>
+          <div id="keyList" class="key-list"></div>
+        </div>
+      </div>
+      <div class="row">
+        <div class="row-label">
+          <h2>Without a key</h2>
+          <p>Chrome's own small model can do the same on this computer, if your Chrome has it.</p>
+        </div>
+        <div class="panel">
+          <label class="switch-row">
+            <span>
+              <span class="switch-title">Read login errors with AI</span>
+              <span class="switch-desc">Off: only known wordings and a keyword check decide.</span>
+            </span>
+            <input type="checkbox" class="switch" id="aiJudge">
+          </label>
+          <div class="ondevice">
+            <span id="onDevice">Checking Chrome's on-device AI…</span>
+            <button type="button" class="secondary" id="onDeviceDownload" hidden>Download Chrome's model</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Gmail -->
+    <section data-view="gmail" data-title="Gmail" data-subline="Verification codes and links are read from Gmail already signed in to this Chrome.">
+      <div class="row">
+        <div class="row-label">
+          <h2>Codes and links</h2>
+          <p>Only unread mail from the last few minutes, from the site you are signing in to.</p>
+        </div>
+        <div class="panel">
+          <label class="switch-row">
+            <span>
+              <span class="switch-title">Read codes and verification links</span>
+              <span class="switch-desc">Types the code in, or opens the link in the same tab.</span>
+            </span>
+            <input type="checkbox" class="switch" id="autoCode">
+          </label>
+          <div class="field">
+            <label for="codeEmail">Gmail account to read</label>
+            <input type="email" id="codeEmail" autocomplete="off" spellcheck="false" aria-describedby="codeEmailNote">
+            <p class="note" id="codeEmailNote">Leave empty to use your sign-in email.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sites -->
+    <section data-view="sites" data-title="Sites" data-subline="Where the extension is allowed to fill and submit.">
+      <div class="row">
+        <div class="row-label">
+          <h2>Where it runs</h2>
+          <p>One domain per line; subdomains are included. The popup's Exclude button adds the site you're on.</p>
+        </div>
+        <div class="panel">
+          <label class="choice">
+            <input type="radio" name="siteMode" value="block">
+            <span>
+              <span class="switch-title">Everywhere except these</span>
+              <span class="switch-desc">Banks, email and big sign-in providers start on the list.</span>
+            </span>
+          </label>
+          <label class="choice">
+            <input type="radio" name="siteMode" value="allow">
+            <span>
+              <span class="switch-title">Only these</span>
+              <span class="switch-desc">Workday, iCIMS, Taleo and the other job platforms start on the list.</span>
+            </span>
+          </label>
+          <div class="field" id="blockedBox">
+            <label for="blockedSites">Never fill on</label>
+            <textarea id="blockedSites" rows="12" spellcheck="false"></textarea>
+          </div>
+          <div class="field" id="allowedBox">
+            <label for="sites">Only fill on</label>
+            <textarea id="sites" rows="12" spellcheck="false"></textarea>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="defaults.js"></script>
+<script src="ai.js"></script>
+<script src="options.js"></script>
+</body>
+</html>
