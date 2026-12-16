@@ -49,13 +49,18 @@ const DEFAULT_BLOCKED_SITES = [
   "chatgpt.com",
 ];
 
-const DEFAULTS = {
+// What gets typed into forms. Encrypted, on this computer only (vault.js).
+const ACCOUNT_DEFAULTS = {
   email: "",
   password: "",
   firstName: "",
   lastName: "",
   phone: "",
   country: "United States", // matched against country dropdown options
+};
+
+// Preferences, in chrome.storage.sync.
+const DEFAULTS = {
   enabled: true,
   autoSubmit: true,
   mode: "auto",

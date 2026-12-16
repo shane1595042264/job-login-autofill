@@ -1,0 +1,66 @@
+# Setup guide
+
+Takes about five minutes. You need a computer with Google Chrome; it doesn't work on phones.
+
+## 1. Install it
+
+**If you were sent a Chrome Web Store link:** sign in to Chrome with the Google account that was invited, open the link, and click **Add to Chrome**. Then go to step 2.
+
+**Without the store:**
+
+1. [Download the ZIP](https://github.com/shane1595042264/job-login-autofill/archive/refs/heads/main.zip) and double-click it to unpack it.
+2. Move the unpacked folder somewhere permanent, such as Documents. Chrome runs the extension from that folder, so deleting or moving it breaks the extension.
+3. In Chrome, open `chrome://extensions` and turn on **Developer mode** (top right).
+4. Click **Load unpacked** and choose the folder.
+
+## 2. Turn it on
+
+The settings page opens by itself.
+
+1. Read what the extension uses.
+2. Under **Where it runs**, keep **Job platforms only**.
+3. Turn on **Gmail** if you want codes entered for you.
+4. Click **Agree and turn on**.
+
+## 3. Add your details
+
+On the **Account** page, enter:
+
+- **Email:** the one you apply with.
+- **Password:** a new one you use only for job sites, never your email's password. The same password goes to every company, so if one leaks, only job accounts are exposed. Use at least 12 characters with upper and lower case, a number and a symbol, so every site accepts it.
+- **Name, phone and country:** used when a site asks for them at sign-up.
+
+Changes save as you type.
+
+## 4. Gmail codes (optional)
+
+- Be signed in to [Gmail](https://mail.google.com) in the same Chrome.
+- If codes arrive at a different address than your sign-in email, enter it under **Settings → Gmail**.
+- Only unread mail in the inbox is checked. Outlook, Yahoo and iCloud aren't supported; type those codes yourself.
+
+## 5. Pin it and try it
+
+1. Click the puzzle icon in Chrome's toolbar and pin **Job Application Login Auto-Fill**.
+2. Open a job on Workday or iCIMS and click **Apply**. The sign-in page should fill in and submit by itself.
+3. On a company's own career site, click the extension's icon, then **Add this site**.
+
+## What it does without asking
+
+- It **creates an account** when a sign-in is rejected. To stop that: **Settings → Signing in → Only sign in**.
+- It **accepts the sign-up terms and privacy notice** on Workday, iCIMS and SuccessFactors. To read and accept them yourself, turn off **Submit when every field is filled**.
+
+## What it doesn't do
+
+- Fill in the application itself (resume, work history, questions).
+- Solve CAPTCHAs. Solve it, and the extension carries on.
+- Reset a forgotten password. If you already have an account with a different password, use the site's **Forgot password** and set it to your job-site password.
+- Work on every site. If one misbehaves, click the icon and choose **Remove this site** or **Exclude this site**.
+- Copy your login to another computer. Enter it on each one.
+
+## Optional: AI for unusual errors
+
+Sites word "wrong password" in many ways. Without AI, a keyword check handles most of them. To use AI, add your own key under **Settings → AI**. Don't share one key between people.
+
+## Updating
+
+Store version: updates by itself. ZIP version: download the ZIP again, replace the folder's contents, and click the reload arrow on the extension's card in `chrome://extensions`. Your details are kept as long as the folder stays in the same place.

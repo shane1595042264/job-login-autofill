@@ -25,7 +25,7 @@
     <a href="#ai" data-nav="ai">AI</a>
     <a href="#gmail" data-nav="gmail">Gmail</a>
     <a href="#sites" data-nav="sites">Sites</a>
-    <div class="version" id="version"></div>
+    <div class="version"><span id="version"></span> · <a href="https://github.com/shane1595042264/job-login-autofill/blob/main/PRIVACY.md" target="_blank" rel="noopener">Privacy</a></div>
   </nav>
 
   <main class="canvas">
@@ -35,12 +35,75 @@
     </header>
     <p class="subline" id="subline"></p>
 
+    <!-- First run: shown alone until the user agrees -->
+    <section data-view="start" data-title="Before you start" data-subline="The extension does nothing until you turn it on here. This is what it uses and why.">
+      <div class="row">
+        <div class="row-label">
+          <h2>What it uses</h2>
+          <p>Nothing goes to the extension's developer. There is no server and no tracking.</p>
+        </div>
+        <div class="panel">
+          <dl class="uses">
+            <dt>Your job-site login</dt>
+            <dd>The email, password, name, phone and country you enter in settings. They are saved encrypted on this computer, and typed into sign-in and sign-up forms on the sites you allow.</dd>
+            <dt>Pages you visit</dt>
+            <dd>It looks for sign-in and sign-up forms on the sites you allow, clicks their Sign in and Create account buttons, and reads the error after a rejected sign-in.</dd>
+            <dt>Terms and privacy notices</dt>
+            <dd>On Workday, iCIMS and SuccessFactors sign-up forms it ticks or accepts the required notice for you. To read and accept them yourself, turn off automatic submitting under Signing in.</dd>
+            <dt>AI, only if you add a key</dt>
+            <dd>The text of an unfamiliar sign-in error goes to the AI provider whose key you added, with email addresses removed.</dd>
+          </dl>
+        </div>
+      </div>
+      <div class="row">
+        <div class="row-label">
+          <h2>Where it runs</h2>
+          <p>You can change this later under Sites.</p>
+        </div>
+        <div class="panel">
+          <label class="choice">
+            <input type="radio" name="startSiteMode" value="allow">
+            <span>
+              <span class="switch-title">Job platforms only</span>
+              <span class="switch-desc">Workday, Amazon Jobs, iCIMS, Taleo, SuccessFactors and similar. Add any other site from the toolbar popup.</span>
+            </span>
+          </label>
+          <label class="choice">
+            <input type="radio" name="startSiteMode" value="block">
+            <span>
+              <span class="switch-title">Every site except a block list</span>
+              <span class="switch-desc">Also covers companies' own career sites, but your job-site login is submitted on any sign-in page that isn't on the list, shops and forums included.</span>
+            </span>
+          </label>
+        </div>
+      </div>
+      <div class="row">
+        <div class="row-label">
+          <h2>Gmail</h2>
+          <p>Optional. Needs Gmail signed in to this Chrome.</p>
+        </div>
+        <div class="panel">
+          <label class="switch-row">
+            <span>
+              <span class="switch-title">Read verification codes and links from my Gmail</span>
+              <span class="switch-desc">When a job site sends a code, it checks your unread inbox mail for that message, then types the code or opens the link. Nothing from your mail is saved or sent anywhere else.</span>
+            </span>
+            <input type="checkbox" class="switch" id="startGmail">
+          </label>
+        </div>
+      </div>
+      <div class="agree">
+        <button type="button" class="primary" id="agree">Agree and turn on</button>
+        <p class="note">By agreeing you let the extension use this data as described here and in the <a href="https://github.com/shane1595042264/job-login-autofill/blob/main/PRIVACY.md" target="_blank" rel="noopener">privacy policy</a>.</p>
+      </div>
+    </section>
+
     <!-- Account -->
     <section data-view="account" data-title="Account" data-subline="What the extension types into sign-in and sign-up forms. Changes save as you type.">
       <div class="row">
         <div class="row-label">
           <h2>Sign-in</h2>
-          <p>Used on every job site. Use one password for job sites only, not your email's.</p>
+          <p>Used on every job site. Use one password for job sites only, not your email's. Saved encrypted on this computer, not synced.</p>
         </div>
         <div class="panel">
           <div class="field">
@@ -97,7 +160,7 @@
           <label class="switch-row">
             <span>
               <span class="switch-title">Fill job-site logins</span>
-              <span class="switch-desc">Email, password and sign-up details, on any site not in your block list.</span>
+              <span class="switch-desc">Email, password and sign-up details, on the sites you allow.</span>
             </span>
             <input type="checkbox" class="switch" id="enabled">
           </label>
@@ -185,7 +248,7 @@
       <div class="row">
         <div class="row-label">
           <h2>Codes and links</h2>
-          <p>Only unread mail from the last few minutes, from the site you are signing in to.</p>
+          <p>Checks unread inbox mail for a recent code or verification message.</p>
         </div>
         <div class="panel">
           <label class="switch-row">

@@ -339,9 +339,12 @@ const Generic = (() => {
   function tick(siteHints) {
     site = siteHints;
     clickSiteButtons();
-    tickSiteCheckboxes();
-    chooseSiteSelects();
-    site?.extra?.();
+    if (config.autoSubmit) {
+      // Consents and privacy notices: left to the user when they submit themselves.
+      tickSiteCheckboxes();
+      chooseSiteSelects();
+      site?.extra?.();
+    }
     if (fallBackToCreateAccount()) return;
     const byForm = new Map();
     for (const el of visibleControls()) {

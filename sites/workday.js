@@ -80,7 +80,7 @@ registerSite((() => {
     setReactValue(q("verifyPassword"), config.password);
 
     const checkbox = q("createAccountCheckbox") || document.querySelector('div[data-automation-id="checkbox"]');
-    if (checkbox && checkbox.checked !== true && checkbox.getAttribute("aria-checked") !== "true") {
+    if (config.autoSubmit && checkbox && checkbox.checked !== true && checkbox.getAttribute("aria-checked") !== "true") {
       checkbox.click();
     }
 

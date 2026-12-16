@@ -8,7 +8,7 @@
 // Chrome profile, so no OAuth setup is needed. The feed only has a preview of
 // each email, so for links the email is opened in a background Gmail tab.
 
-importScripts("defaults.js", "ai.js");
+importScripts("defaults.js", "vault.js", "ai.js");
 
 const POLL_MS = 4000;
 const GIVE_UP_MS = 3 * 60 * 1000;
@@ -22,6 +22,10 @@ const usedEmails = new Set(); // verification emails whose link was already open
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   const handlers = {
+    getAccount: () => accountFor(sender),
+    saveAccount: () => saveAccount(msg.account).then(() => ({})),
+    giveConsent: () => giveConsent().then(() => ({})),
+    getSetup: async () => ({ consented: await hasConsent(), hasLogin: await loadAccount().then((a) => !!(a.email && a.password)) }),
     getCode: () => waitForCode(msg).then((code) => ({ code })),
     verifyEmail: () => verifyFromEmail(msg, sender.tab?.id),
     judgeLoginError: () => judgeLoginError(msg.text),
@@ -32,14 +36,36 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     aiUseFirst: () => useProviderFirst(msg.provider).then(() => ({})),
   };
   if (!handlers[msg?.type]) return;
-  handlers[msg.type]().then(reply, (err) => reply({ error: err.message || String(err) }));
+  ready.then(handlers[msg.type]).then(reply, (err) => reply({ error: err.message || String(err) }));
   return true; // reply asynchronously
 });
 
-moveOldGeminiKey();
+// Data saved by older versions moves over before anything else is answered.
+const ready = (async () => {
+  await moveOldAccount();
+  await encryptOldKeys();
+})().catch((err) => console.error("Couldn't move saved data over:", err));
+ready.then(moveOldGeminiKey);
+
+// Ask for consent right after installing (or updating from a version that didn't).
+chrome.runtime.onInstalled.addListener(async () => {
+  if (!(await hasConsent())) chrome.runtime.openOptionsPage();
+});
+
+// Who gets the login: our own settings page always; a web page only once the
+// user has agreed, autofill is on for that site, and the connection is encrypted.
+async function accountFor(sender) {
+  if (sender.url?.startsWith(chrome.runtime.getURL(""))) return loadAccount();
+  const cfg = await chrome.storage.sync.get(DEFAULTS);
+  const { protocol, hostname } = new URL(sender.url);
+  const secure = protocol === "https:" || /^(localhost|127\.0\.0\.1)$/.test(hostname);
+  if (!secure || !cfg.enabled || !siteEnabled(hostname, cfg) || !(await hasConsent())) return ACCOUNT_DEFAULTS;
+  return loadAccount();
+}
 
 async function inboxAddress() {
-  const { email, codeEmail } = await chrome.storage.sync.get(DEFAULTS);
+  const { codeEmail } = await chrome.storage.sync.get(DEFAULTS);
+  const { email } = await loadAccount();
   return (codeEmail || email).toLowerCase();
 }
 

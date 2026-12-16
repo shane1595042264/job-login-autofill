@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Job Application Login Auto-Fill",
-  "version": "3.0.0",
-  "description": "Fills and submits sign-in / create-account forms on job sites (Workday, Amazon Jobs, iCIMS, and other sites), including emailed verification codes from Gmail.",
+  "version": "3.1.0",
+  "description": "Fills in and submits sign-in and create-account forms on job application sites, and can enter emailed verification codes from Gmail.",
   "permissions": [
     "storage",
     "activeTab",

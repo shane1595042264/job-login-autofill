@@ -1,19 +1,25 @@
 "use strict";
 
 // Settings: one view per area (picked by the URL hash), and every control
-// saves itself to chrome.storage.sync with a quiet "Saved" stamp. AI keys live
-// in chrome.storage.local and are checked and changed by the background worker.
+// saves itself with a quiet "Saved" stamp. Preferences go to
+// chrome.storage.sync; the login and AI keys go to the background worker, which
+// keeps them encrypted (vault.js). Until the user agrees, only the "start"
+// view is shown.
 
 const $ = (id) => document.getElementById(id);
-const TEXT_FIELDS = ["email", "password", "firstName", "lastName", "phone", "country", "codeEmail"];
+const ACCOUNT_FIELDS = Object.keys(ACCOUNT_DEFAULTS);
 const SWITCHES = ["enabled", "autoSubmit", "autoCode", "aiJudge"];
 const SAVE_DELAY_MS = 400;
 
 // --- Views ------------------------------------------------------------------
 
+let consented = true; // until the background worker says otherwise
+
 function showView() {
-  const name = location.hash.slice(1) || "account";
-  const view = document.querySelector(`section[data-view="${name}"]`) || document.querySelector("section[data-view]");
+  document.body.classList.toggle("first-run", !consented);
+  const hash = location.hash.slice(1);
+  const name = !consented ? "start" : hash && hash !== "start" ? hash : "account";
+  const view = document.querySelector(`section[data-view="${name}"]`) || document.querySelector('section[data-view="account"]');
   for (const s of document.querySelectorAll("section[data-view]")) s.classList.toggle("shown", s === view);
   for (const a of document.querySelectorAll("[data-nav]")) {
     if (a.dataset.nav === view.dataset.view) a.setAttribute("aria-current", "page");
@@ -24,18 +30,25 @@ function showView() {
   document.title = `${view.dataset.title} · Job Login Auto-Fill`;
 }
 window.addEventListener("hashchange", showView);
-showView();
 $("version").textContent = `Version ${chrome.runtime.getManifest().version}`;
 
 // --- Saving -----------------------------------------------------------------
 
 let stampTimer = null;
+function stamp(text) {
+  $("saved").textContent = text;
+  clearTimeout(stampTimer);
+  stampTimer = setTimeout(() => ($("saved").textContent = ""), 1600);
+}
+
 function save(settings) {
-  chrome.storage.sync.set(settings, () => {
-    $("saved").textContent = "Saved";
-    clearTimeout(stampTimer);
-    stampTimer = setTimeout(() => ($("saved").textContent = ""), 1600);
-  });
+  chrome.storage.sync.set(settings, () => stamp("Saved"));
+}
+
+async function saveAccountField(id) {
+  const value = id === "password" ? $(id).value : $(id).value.trim();
+  const res = await ask({ type: "saveAccount", account: { [id]: value } });
+  stamp(res.error ? `Not saved: ${res.error}` : "Saved");
 }
 
 function debounced(fn) {
@@ -64,8 +77,13 @@ function showScope(email) {
   $("codeEmail").placeholder = email || "you@gmail.com";
 }
 
-chrome.storage.sync.get(DEFAULTS, (data) => {
-  for (const id of TEXT_FIELDS) $(id).value = data[id];
+(async () => {
+  const setup = await ask({ type: "getSetup" });
+  const account = await ask({ type: "getAccount" });
+  const data = await chrome.storage.sync.get(DEFAULTS);
+  consented = !!setup.consented;
+  for (const id of ACCOUNT_FIELDS) $(id).value = account[id] ?? ACCOUNT_DEFAULTS[id];
+  $("codeEmail").value = data.codeEmail;
   for (const id of SWITCHES) $(id).checked = data[id];
   for (const name of ["mode", "siteMode"]) {
     const radio = document.querySelector(`input[name="${name}"][value="${data[name]}"]`);
@@ -74,15 +92,32 @@ chrome.storage.sync.get(DEFAULTS, (data) => {
   $("blockedSites").value = data.blockedSites.join("\n");
   $("sites").value = data.sites.join("\n");
   showSiteList();
-  showScope(data.email);
+  showScope(account.email);
+  // New users start with the narrow choices; someone already using the
+  // extension sees the settings they have.
+  $("startGmail").checked = setup.hasLogin && data.autoCode;
+  document.querySelector(`input[name="startSiteMode"][value="${setup.hasLogin ? data.siteMode : "allow"}"]`).checked = true;
+  showView();
+})();
+
+$("agree").addEventListener("click", async () => {
+  const siteMode = document.querySelector('input[name="startSiteMode"]:checked').value;
+  const autoCode = $("startGmail").checked;
+  await chrome.storage.sync.set({ siteMode, autoCode });
+  const res = await ask({ type: "giveConsent" });
+  if (res.error) return stamp(res.error);
+  $("autoCode").checked = autoCode;
+  document.querySelector(`input[name="siteMode"][value="${siteMode}"]`).checked = true;
+  showSiteList();
+  consented = true;
+  history.replaceState(null, "", "#account");
+  showView();
+  window.scrollTo(0, 0);
+  if (!$("email").value) $("email").focus();
 });
 
-for (const id of TEXT_FIELDS) {
-  $(id).addEventListener(
-    "input",
-    debounced(() => save({ [id]: id === "password" ? $(id).value : $(id).value.trim() }))
-  );
-}
+for (const id of ACCOUNT_FIELDS) $(id).addEventListener("input", debounced(() => saveAccountField(id)));
+$("codeEmail").addEventListener("input", debounced(() => save({ codeEmail: $("codeEmail").value.trim() })));
 $("email").addEventListener("input", () => showScope($("email").value.trim()));
 for (const id of SWITCHES) $(id).addEventListener("change", () => save({ [id]: $(id).checked }));
 for (const radio of document.querySelectorAll('input[name="mode"]')) {

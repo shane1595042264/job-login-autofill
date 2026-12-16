@@ -3,10 +3,19 @@
 const $ = (id) => document.getElementById(id);
 
 let cfg = null;
+let setup = { consented: true, hasLogin: true };
 let host = null; // hostname of the active tab, or null if it can't be autofilled
 
 function render() {
   $("enabled").checked = cfg.enabled;
+  if (!setup.consented || !setup.hasLogin) {
+    $("host").textContent = "Not set up yet";
+    $("siteState").textContent = setup.consented ? "Add your job-site email and password in settings." : "Turn the extension on in settings first.";
+    $("toggleSite").hidden = true;
+    $("openSettings").textContent = "Finish setup";
+    $("openSettings").className = "";
+    return;
+  }
   if (!host) {
     $("host").textContent = "This page";
     $("siteState").textContent = "Autofill doesn't run on this kind of page.";
@@ -55,6 +64,7 @@ $("openSettings").addEventListener("click", () => chrome.runtime.openOptionsPage
 
 (async () => {
   cfg = await chrome.storage.sync.get(DEFAULTS);
+  setup = (await chrome.runtime.sendMessage({ type: "getSetup" }).catch(() => null)) || setup;
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   try {
     const url = new URL(tab?.url || "");

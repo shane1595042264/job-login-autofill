@@ -3,11 +3,26 @@
 // Entry point: load settings, then run the matching site handler (or the
 // generic filler) on every DOM change, as long as this site is enabled.
 // The site check runs on every tick so "Exclude this site" applies at once.
+const ACCOUNT_RETRY_MS = 5000;
+
 chrome.storage.sync.get(DEFAULTS, (data) => {
-  config = data;
+  config = { ...ACCOUNT_DEFAULTS, ...data };
 
   const site = SITES.find((s) => s.matches(location.hostname)) || null;
   let observer, interval;
+
+  // The login comes from the background worker, and only when this page has
+  // something to fill. Asked again if it, the consent or the site lists change.
+  let account = "needed"; // "needed" | "asked" | "loaded"
+  const loadAccount = () => {
+    account = "asked";
+    sendToBackground({ type: "getAccount" }, (res) => {
+      if (!res || res.error) return setTimeout(() => (account = "needed"), ACCOUNT_RETRY_MS);
+      Object.assign(config, res);
+      if (account === "asked") account = "loaded";
+      tick();
+    });
+  };
   const tick = () => {
     // After an extension reload the new copy of this script takes over (on
     // page refresh); the old one stops instead of throwing every tick.
@@ -16,14 +31,18 @@ chrome.storage.sync.get(DEFAULTS, (data) => {
       clearInterval(interval);
       return;
     }
-    if (!config.enabled || !config.email || !config.password) return;
-    if (!siteEnabled(location.hostname, config)) return;
+    if (!config.enabled || !siteEnabled(location.hostname, config)) return;
+    if (account === "needed" && (site?.tick || document.querySelector("input"))) loadAccount();
+    if (!config.email || !config.password) return;
     if (site?.tick) site.tick();
     else Generic.tick(site);
   };
 
-  chrome.storage.onChanged.addListener((changes) => {
-    for (const [key, { newValue }] of Object.entries(changes)) config[key] = newValue;
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "sync") {
+      for (const key of Object.keys(changes)) if (key in DEFAULTS) config[key] = changes[key].newValue ?? DEFAULTS[key];
+      account = "needed";
+    } else if (changes.account || changes.consent) account = "needed";
   });
 
   observer = new MutationObserver(tick);

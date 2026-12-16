@@ -223,7 +223,7 @@ async function generate(provider, key, model, { system, prompt, maxTokens }) {
   return b.choices?.[0]?.message?.content || "";
 }
 
-// --- Saved keys (chrome.storage.local: this computer only, never synced) -----
+// --- Saved keys (encrypted by vault.js, this computer only, never synced) ----
 
 const JUDGE_SYSTEM =
   "You read job application websites. An automated sign-in with the user's email and password " +
@@ -236,6 +236,7 @@ const JUDGE_SYSTEM =
 // Every key check asks about this real error (D.R. Horton's Taleo); the right answer is true.
 const SAMPLE_LOGIN_ERROR = "The user name and password combination you entered does not correspond to a registered user.";
 const MAX_MODEL_PROBES = 4;
+const EMAIL_RE = /[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}/gi;
 
 const pageTextPrompt = (text) => `Text on the page:\n"""\n${text}\n"""`;
 
@@ -251,7 +252,14 @@ async function askModel(provider, key, model, text) {
 
 async function loadKeys() {
   const { aiKeys = [], aiPreferredProvider = null } = await chrome.storage.local.get(["aiKeys", "aiPreferredProvider"]);
-  return { keys: aiKeys, preferred: aiPreferredProvider };
+  // Versions before 3.1.0 saved the key itself as plain text.
+  const keys = await Promise.all(aiKeys.map(async (k) => ({ ...k, key: typeof k.key === "string" ? k.key : await unseal(k.key) })));
+  return { keys: keys.filter((k) => k.key), preferred: aiPreferredProvider };
+}
+
+async function encryptOldKeys() {
+  const { aiKeys = [] } = await chrome.storage.local.get("aiKeys");
+  if (aiKeys.some((k) => typeof k.key === "string")) await changeKeys(() => {});
 }
 
 // Changes run one at a time so two quick clicks can't overwrite each other.
@@ -260,7 +268,8 @@ function changeKeys(fn) {
   const run = keyQueue.then(async () => {
     const state = await loadKeys();
     await fn(state);
-    await chrome.storage.local.set({ aiKeys: state.keys, aiPreferredProvider: state.preferred });
+    const aiKeys = await Promise.all(state.keys.map(async (k) => ({ ...k, key: await seal(k.key) })));
+    await chrome.storage.local.set({ aiKeys, aiPreferredProvider: state.preferred });
   });
   keyQueue = run.catch(() => {});
   return run;
@@ -376,7 +385,8 @@ function pickKey({ keys, preferred }) {
 // {failed: true/false, via} from the user's key, else Chrome's on-device model;
 // {failed: null} when AI is off or there's none. Errors reach the content
 // script, which then falls back to its keyword check.
-async function judgeLoginError(text) {
+async function judgeLoginError(rawText) {
+  const text = rawText.replace(EMAIL_RE, "[email]"); // sites echo the address back; the AI doesn't need it
   const { aiJudge } = await chrome.storage.sync.get(DEFAULTS);
   if (!aiJudge) return { failed: null };
   const k = pickKey(await loadKeys());
