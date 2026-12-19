@@ -18,6 +18,8 @@ The developer account is the one that publishes Mayorly. Its registration fee, c
 
 ## Submit, step by step
 
+Chrome doesn't let extensions or embedded browsers operate the dashboard, so these clicks are done by hand. For one-click pasting, run `node scripts/submit-helper.mjs` and open `dist/submit-helper.html`: every field below, in this order, with a Copy button.
+
 1. Open https://chrome.google.com/webstore/devconsole, signed in with the account that publishes Mayorly.
 2. Click **New item** (top right), choose `dist/job-login-autofill-3.2.0.zip`, and wait for it to upload.
 3. **Store listing** (left menu):
