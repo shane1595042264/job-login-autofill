@@ -13,6 +13,9 @@ function registerSite(site) {
   SITES.push(site);
 }
 
+// setReactValue is adapted from Workday Account Creation Auto-Fill
+// (github.com/tekwarts/workday-autofill-registrtion, MIT License), which this
+// extension started from.
 const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
   HTMLInputElement.prototype,
   "value"
@@ -44,12 +47,31 @@ function sendToBackground(msg, cb) {
   }
 }
 
-// Ask the background worker to find this site's verification email in Gmail
-// and open its link in this tab. cb gets {found, opened} or null.
+// Ask the background worker to find this site's verification email in Gmail.
+// The worker works out from this page's address which senders and which links
+// count; this page opens the link itself. cb gets {found, link}, {found,
+// stopped: true}, {found} or null (an {error} reply counts as not found). It
+// asks over a port, so the worker stops looking once this page goes away.
 function requestVerification({ since, from, waitMs }, cb) {
-  if (!config.autoCode) return cb(null);
-  const linkHost = location.hostname.split(".").slice(-2).join(".");
-  sendToBackground({ type: "verifyEmail", since, from, linkHost, waitMs }, cb);
+  if (!config.autoCode || !extensionAlive()) return cb(null);
+  let done = false;
+  const finish = (res) => {
+    if (done) return;
+    done = true;
+    try {
+      port.disconnect();
+    } catch {}
+    cb(res?.error ? { found: false } : res);
+  };
+  let port;
+  try {
+    port = chrome.runtime.connect({ name: "verifyEmail" });
+    port.onMessage.addListener(finish);
+    port.onDisconnect.addListener(() => finish(null));
+    port.postMessage({ type: "verifyEmail", since, from, waitMs });
+  } catch {
+    finish(null);
+  }
 }
 
 function isVisible(el) {

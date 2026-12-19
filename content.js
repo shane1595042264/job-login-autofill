@@ -31,7 +31,8 @@ chrome.storage.sync.get(DEFAULTS, (data) => {
       clearInterval(interval);
       return;
     }
-    if (!config.enabled || !siteEnabled(location.hostname, config)) return;
+    // A staff sign-in that platformSkipsPage knows is never filled, however the script got there.
+    if (!config.enabled || platformSkipsPage(location.href) || !siteEnabled(location.hostname, config)) return;
     if (account === "needed" && (site?.tick || document.querySelector("input"))) loadAccount();
     if (!config.email || !config.password) return;
     if (site?.tick) site.tick();

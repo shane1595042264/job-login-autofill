@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Send feedback · Job Login Auto-Fill</title>
+  <title>Send feedback · Job Application Login Auto-Fill</title>
   <link rel="stylesheet" href="options.css">
   <link rel="stylesheet" href="feedback.css">
 </head>
@@ -25,32 +25,12 @@
     <textarea id="text" rows="7" maxlength="5000" placeholder="What happened, and on which site?"></textarea>
 
     <div class="drop" id="drop">
+      <p class="shot-hint" id="shotHint" role="status" hidden>Took a screenshot? Press <span class="keys" id="hintKeys">Ctrl+V</span> to add it<span id="hintDrag" hidden>, or drag its thumbnail here</span>.</p>
       <div class="pics" id="pics"></div>
       <p class="note" id="dropHint">Paste a screenshot here (<span class="keys" id="pasteKeys">Ctrl+V</span>), drag one in, or <button type="button" class="text link" id="choose">choose a file</button>.</p>
       <button type="button" id="pagePic" hidden>Add a picture of the page you were on</button>
     </div>
     <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
-
-    <div class="offer" id="offer" role="dialog" aria-labelledby="offerTitle" hidden>
-      <img id="offerImg" alt="The screenshot you took">
-      <div>
-        <p class="offer-title" id="offerTitle">Add this screenshot to your feedback?</p>
-        <p class="note">It's only sent if you press Send.</p>
-        <div class="offer-actions">
-          <button type="button" class="primary" id="offerYes">Yes, add it</button>
-          <button type="button" id="offerNo">No</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="watch" id="watchOff" hidden>
-      <span>
-        <span class="switch-title">Offer screenshots I take</span>
-        <span class="switch-desc">When you copy a screenshot and come back to this window, it asks whether to add it. <span id="shotKeys">On Windows: Win+Shift+S.</span></span>
-      </span>
-      <button type="button" id="watchOn">Turn on</button>
-    </div>
-    <p class="note" id="watchOnNote" hidden>Screenshots you copy are offered here. Chrome now lets the extension read what you copy; it looks only for pictures, only while this window is open and in front, and never reads copied text. <button type="button" class="text link" id="watchStop">Turn off</button></p>
 
     <p class="note context" id="context"></p>
 
@@ -64,7 +44,7 @@
   <section id="done" hidden>
     <p class="done-title" id="doneTitle">Sent.</p>
     <p class="note" id="doneNote"></p>
-    <div class="offer-actions">
+    <div class="done-actions">
       <button type="button" class="primary" id="close">Close</button>
       <button type="button" id="again">Send more</button>
     </div>

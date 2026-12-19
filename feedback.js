@@ -2,8 +2,8 @@
 
 // The feedback window: what the user types becomes a ticket on the developer's Jira
 // board (server/feedback.mjs). Pictures come from pasting, dragging a file in,
-// choosing a file, a picture of the page they were on, or, if they turn it on,
-// an offer of each screenshot they copy. Nothing is sent until they press Send.
+// choosing a file, or a picture of the page they were on. Nothing is sent until
+// they press Send.
 
 const $ = (id) => document.getElementById(id);
 
@@ -17,8 +17,6 @@ const MAX_PICTURES = 5;
 const MAX_EDGE = 2000; // pixels on the long side
 const MAX_BYTES = 2.4 * 1024 * 1024; // per picture, so five fit under the server's limit
 const DRAFT = "feedbackDraft";
-const SEEN = "feedbackSeen";
-const CLIPBOARD = { permissions: ["clipboardRead"] };
 
 const version = chrome.runtime.getManifest().version;
 const isMac = /mac/i.test(navigator.userAgentData?.platform || navigator.platform);
@@ -30,10 +28,8 @@ const browser = (() => {
 })();
 
 const pictures = []; // {url, hash}
-let seen = new Set(); // clipboard pictures already added or turned down (hashes)
-let offered = null; // {blob, hash, url} while the screenshot offer shows
 let viewerOpener = null; // the picture shown full size, to give focus back to
-let watching = false;
+let away = false; // the user went to another window (see "Coming back")
 let sending = false;
 
 // --- Status line --------------------------------------------------------------
@@ -41,8 +37,8 @@ let sending = false;
 function say(text, error = false) {
   $("status").textContent = text;
   $("status").className = "note" + (error ? " error" : "");
-  // With pictures and a screenshot offer showing, this line can end up below
-  // the bottom of the window. Scroll so it can be seen.
+  // With pictures showing, this line can end up below the bottom of the
+  // window. Scroll so it can be seen.
   if (text) $("status").scrollIntoView({ block: "nearest" });
 }
 
@@ -100,7 +96,10 @@ async function addPicture(blob, hash) {
   if (pictures.some((p) => p.hash === hash)) return say("That picture is already added.");
   const url = await dataUrl(await shrink(blob));
   pictures.push({ url, hash });
-  remember(hash);
+  // Added, so the reminder below has done its job, even if the picture was
+  // dragged in from another window.
+  away = false;
+  $("shotHint").hidden = true;
   renderPictures();
   say("");
 }
@@ -218,11 +217,19 @@ document.addEventListener("drop", (e) => {
   addFiles([...e.dataTransfer.files].filter((f) => f.type.startsWith("image/")));
 });
 
-$("choose").addEventListener("click", () => $("file").click());
+// Chrome's file picker takes focus from the window too, but closing it isn't
+// coming back from a screenshot, so it doesn't bring up the paste reminder.
+let picking = false;
+$("choose").addEventListener("click", () => {
+  picking = true;
+  $("file").click();
+});
 $("file").addEventListener("change", () => {
+  picking = false;
   addFiles([...$("file").files]);
   $("file").value = "";
 });
+$("file").addEventListener("cancel", () => (picking = false));
 
 // A picture of the tab feedback was opened from. Chrome allows it because the
 // user clicked the extension's button on that tab; only the visible part is taken.
@@ -237,85 +244,19 @@ $("pagePic").addEventListener("click", async () => {
   }
 });
 
-// --- Screenshots the user copies --------------------------------------------------
-// With the user's OK (Chrome's clipboardRead permission), each time they come back to
-// this window it checks whether the clipboard holds a picture it hasn't offered
-// yet, and asks before adding it. It never reads copied text.
+// --- Coming back ----------------------------------------------------------------
+// The window can't see what the user copies, so when they come back from
+// another window, often after taking a screenshot, it says how to add one.
 
-async function remember(hash) {
-  seen.add(hash);
-  await chrome.storage.session.set({ [SEEN]: [...seen].slice(-50) }).catch(() => {});
-}
-
-async function checkClipboard() {
-  if (!watching || offered || sending || !$("done").hidden || pictures.length >= MAX_PICTURES || !document.hasFocus()) return;
-  let items;
-  try {
-    items = await navigator.clipboard.read();
-  } catch {
-    return; // nothing readable, or Chrome said no
-  }
-  for (const item of items) {
-    const type = item.types.find((t) => /^image\/(png|jpeg|gif|webp)$/.test(t));
-    if (!type) continue;
-    const blob = await item.getType(type);
-    const hash = await hashOf(blob);
-    if (seen.has(hash) || offered) return;
-    offered = { blob, hash, url: URL.createObjectURL(blob) };
-    $("offerImg").src = offered.url;
-    $("offer").hidden = false;
-    $("offerYes").focus();
-    return;
-  }
-}
-
-function closeOffer() {
-  if (offered) URL.revokeObjectURL(offered.url);
-  offered = null;
-  $("offer").hidden = true;
-  $("offerImg").removeAttribute("src");
-}
-
-viewable($("offerImg"), "The screenshot you took", "View the screenshot full size");
-$("offerYes").addEventListener("click", async () => {
-  if (!offered) return;
-  const { blob, hash } = offered;
-  closeOffer();
-  try {
-    await addPicture(blob, hash);
-  } catch (err) {
-    say(err.message, true);
-  }
-  $("text").focus();
+window.addEventListener("blur", () => {
+  away = !picking;
+  $("shotHint").hidden = true;
 });
-$("offerNo").addEventListener("click", () => {
-  if (!offered) return;
-  remember(offered.hash);
-  closeOffer();
-  $("text").focus();
-});
-
-window.addEventListener("focus", checkClipboard);
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) checkClipboard();
-});
-
-function renderWatch() {
-  $("watchOff").hidden = watching;
-  $("watchOnNote").hidden = !watching;
-}
-
-$("watchOn").addEventListener("click", async () => {
-  watching = await chrome.permissions.request(CLIPBOARD).catch(() => false);
-  renderWatch();
-  if (watching) checkClipboard();
-  else say("Chrome didn't allow it. You can still paste screenshots.", true);
-});
-$("watchStop").addEventListener("click", async () => {
-  await chrome.permissions.remove(CLIPBOARD).catch(() => {});
-  watching = false;
-  closeOffer();
-  renderWatch();
+window.addEventListener("focus", () => {
+  picking = false;
+  if (!away) return;
+  away = false;
+  $("shotHint").hidden = sending || !$("done").hidden || pictures.length >= MAX_PICTURES;
 });
 
 // --- What's sent with it ----------------------------------------------------------
@@ -364,7 +305,7 @@ async function send() {
     const body = await res.json().catch(() => ({}));
     if (!res.ok || !body.key) throw new Error(body.error || `The server answered ${res.status}. Try again in a minute.`);
     await chrome.storage.session.remove(DRAFT).catch(() => {});
-    closeOffer();
+    $("shotHint").hidden = true;
     $("form").hidden = true;
     $("done").hidden = false;
     $("doneTitle").textContent = "Sent. Thank you!";
@@ -411,19 +352,15 @@ $("text").addEventListener("input", () => {
 // --- Start ------------------------------------------------------------------------
 
 (async () => {
-  $("pasteKeys").textContent = isMac ? "⌘V" : "Ctrl+V";
-  $("shotKeys").textContent = isMac
-    ? "On a Mac, hold Control too (Control+Shift+Command+4) to copy a screenshot."
-    : "On Windows, Windows+Shift+S copies a screenshot.";
+  $("pasteKeys").textContent = $("hintKeys").textContent = isMac ? "⌘V" : "Ctrl+V";
+  // A Mac saves a screenshot to a file unless Control is held too, but its
+  // thumbnail can be dragged in.
+  $("hintDrag").hidden = !isMac;
   $("privacy").href = `${PRIVACY_URL}#feedback-you-send`;
   $("pagePic").hidden = !(sourceTab && sourceWindow);
   renderContext();
   renderPictures();
-  const stored = await chrome.storage.session.get([DRAFT, SEEN]).catch(() => ({}));
+  const stored = await chrome.storage.session.get(DRAFT).catch(() => ({}));
   if (stored[DRAFT] && !$("text").value) $("text").value = stored[DRAFT];
-  seen = new Set(stored[SEEN] || []);
-  watching = await chrome.permissions.contains(CLIPBOARD).catch(() => false);
-  renderWatch();
   $("text").focus();
-  checkClipboard();
 })();

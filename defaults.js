@@ -5,8 +5,9 @@
 
 // The job platforms the extension runs on from the moment it's installed, and
 // the start of the "Only these sites" list (subdomains included). The
-// manifest's content script lists the same domains; any other site needs the
-// user's OK in Chrome first (see sitePattern below).
+// manifest's two content_scripts entries list the same domains (the second,
+// SuccessFactors, only for career pages); any other site needs the user's OK
+// in Chrome first (see sitePattern below).
 const DEFAULT_SITES = [
   "myworkdayjobs.com",
   "myworkdaysite.com",
@@ -30,7 +31,12 @@ const DEFAULT_BLOCKED_SITES = [
   "icloud.com",
   "microsoft.com",
   "live.com",
+  "outlook.com",
+  "hotmail.com",
   "microsoftonline.com",
+  "yahoo.com",
+  "aol.com",
+  "proton.me",
   "okta.com",
   "onelogin.com",
   "github.com",
@@ -70,7 +76,9 @@ const DEFAULTS = {
   autoCode: true,
   aiJudge: true, // let AI read login errors with unknown wording
   codeEmail: "", // Gmail inbox to read codes from; empty = the login email
-  siteMode: "block", // "block": everywhere except blockedSites; "allow": only sites
+  // "allow": only the job platforms and the sites the user adds; "block":
+  // everywhere except blockedSites. The first screen asks, with "allow" chosen.
+  siteMode: "allow",
   sites: DEFAULT_SITES,
   blockedSites: DEFAULT_BLOCKED_SITES,
 };
@@ -121,6 +129,42 @@ const AI_ORIGINS = {
 };
 
 const onJobPlatform = (host) => hostMatches(host, DEFAULT_SITES);
+
+// Staff sign-ins, where the job-hunt login is never used, whatever the
+// settings: Workday for employees (myworkday.com, workday.com), SAP's company
+// sign-in, and recruiters' BrassRing and Jobvite (and, below, Taleo's and
+// iCIMS's staff pages).
+const STAFF_SIGN_INS = ["myworkday.com", "workday.com", "accounts.ondemand.com", "accounts.cloud.sap", "trm.brassring.com", "id.jobvite.com", "app.jobvite.com"];
+// Taleo's recruiter and admin pages, on the same hosts as its career sections.
+const TALEO_STAFF_PATH_RE = /^\/(smartorg|enterprise)(\/|$)/i;
+// Taleo Business Edition's staff sign-in ("Customer Login"); its career pages
+// are under /<pod>/ats/careers/.
+const TBE_STAFF_PATH_RE = /^\/(MANAGER|login)(\/|$)|^\/dispatcher\/(login\.jsp|servlet\/)/i;
+// iCIMS: candidates use careers-<employer>.icims.com (a portal name, a dash,
+// then the employer, or a careers or jobs name); staff sign in at
+// <employer>.icims.com or login.icims.com, with no dash.
+const ICIMS_CANDIDATE_LABEL_RE = /^([^.]*-[^.]*|\w*careers?\d*|\w*jobs?\d*)$/i;
+// SAP SuccessFactors also runs employers' own staff sign-in, so there the
+// extension works only on career pages: a career* host or a /career* path.
+const CAREER_PAGES_ONLY = ["successfactors.com", "successfactors.eu", "sapsf.com", "sapsf.eu", "sapsf.cn", "hr.cloud.sap", "hr.sapcloud.cn", "ns2cloud.com"];
+
+// True for a staff page: one of the above, or a page on SuccessFactors that
+// isn't a career page. The manifest's include_globs come first for
+// SuccessFactors, but they match the whole address (query and fragment too),
+// and in "everywhere except" mode the script reaches all of these domains, so
+// content.js and the worker check this too.
+function platformSkipsPage(url) {
+  try {
+    const { hostname, pathname } = new URL(url);
+    if (hostMatches(hostname, STAFF_SIGN_INS)) return true;
+    if (hostMatches(hostname, ["taleo.net"]) && TALEO_STAFF_PATH_RE.test(pathname)) return true;
+    if (hostMatches(hostname, ["tbe.taleo.net"]) && TBE_STAFF_PATH_RE.test(pathname)) return true;
+    if (hostMatches(hostname, ["icims.com"]) && !ICIMS_CANDIDATE_LABEL_RE.test(hostname.split(".")[0])) return true;
+    return hostMatches(hostname, CAREER_PAGES_ONLY) && !hostname.startsWith("career") && !pathname.startsWith("/career");
+  } catch {
+    return false;
+  }
+}
 
 // The Chrome match pattern for a site and its subdomains, or null if the entry
 // isn't a usable domain. Only https: the login is never sent over plain http.

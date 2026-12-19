@@ -266,6 +266,7 @@ input.switch:checked::after { transform: translateX(14px); }
 .key-controls select { width: auto; max-width: 100%; min-width: 260px; }
 
 .ondevice { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-top: var(--gap); border-top: 1px solid var(--border); color: var(--muted); }
+.panel > .ondevice:first-child { padding-top: 0; border-top: 0; }
 
 /* --- Narrow windows: the sidebar becomes a top bar, rows stack ------------ */
 

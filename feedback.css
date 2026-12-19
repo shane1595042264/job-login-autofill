@@ -1,8 +1,8 @@
 /* The feedback window: the settings page's look (options.css) in one column. */
 
 body { background: var(--ground); }
-/* No taller than the window: when a screenshot offer needs room, the text box
-   gives it up, so Send stays in view without scrolling. */
+/* No taller than the window: when pictures need room, the text box gives it
+   up, so Send stays in view without scrolling. */
 .fb { max-width: 560px; max-height: 100vh; margin: 0 auto; padding: 24px 20px; display: flex; flex-direction: column; gap: 16px; }
 .fb-head { display: flex; align-items: center; gap: 10px; }
 .fb-head h1 { font-size: 20px; line-height: 28px; }
@@ -27,16 +27,12 @@ body { background: var(--ground); }
 .keys { white-space: nowrap; }
 button.text.link { color: var(--text); text-decoration: underline; font-weight: 400; }
 
-.offer { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 14px; padding: 14px; border: 1px solid var(--accent); border-radius: var(--radius-panel); background: var(--accent-tint); }
-.offer[hidden] { display: none; }
-.offer img { width: 120px; height: 90px; object-fit: contain; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); cursor: zoom-in; }
-.offer-title, .done-title { font-weight: 600; }
-.done-title { font-size: 18px; line-height: 26px; }
-.offer-actions { display: flex; gap: 8px; margin-top: 8px; }
+/* Shown when the user comes back from another window, often with a screenshot. */
+.shot-hint { padding: 8px 12px; border-radius: 6px; background: var(--accent-tint); font-size: 14px; line-height: 20px; font-weight: 550; }
+.shot-hint[hidden] { display: none; }
+.done-title { font-weight: 600; font-size: 18px; line-height: 26px; }
+.done-actions { display: flex; gap: 8px; margin-top: 8px; }
 
-.watch { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 14px; border-radius: var(--radius-panel); background: var(--panel); }
-.watch[hidden] { display: none; }
-.watch button { flex: none; }
 .context { line-height: 20px; }
 .fb-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .fb-foot a { color: var(--muted); }

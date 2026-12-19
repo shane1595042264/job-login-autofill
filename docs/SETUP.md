@@ -37,6 +37,8 @@ Changes save as you type.
 - Be signed in to [Gmail](https://mail.google.com) in the same Chrome.
 - If codes arrive at a different address than your sign-in email, enter it under **Settings → Gmail**.
 - Only unread mail in the inbox is checked. Outlook, Yahoo and iCloud aren't supported; type those codes yourself.
+- Only email from the job site or its hiring platform is used, or, for a code on a job platform, email from the employer's .com, .net or .org domain. A code from anyone else, such as a bank, is never typed in.
+- Verification links are opened only on Workday, and only if the link leads back to the same employer's Workday site. That employer's emails are opened first, and at most one other employer's per search; an opened email is usually marked as read.
 
 ## 5. Pin it and try it
 
@@ -47,7 +49,7 @@ Changes save as you type.
 ## What it does without asking
 
 - It **creates an account** when a sign-in is rejected. To stop that: **Settings → Signing in → Only sign in**.
-- It **accepts the sign-up terms and privacy notice** on Workday, iCIMS and SuccessFactors. To read and accept them yourself, turn off **Submit when every field is filled**.
+- It **accepts the employer's terms and privacy notice** on Workday and SuccessFactors sign-up forms, and on iCIMS's first email step. To read and accept them yourself, turn off **Submit when every field is filled**.
 
 ## What it doesn't do
 
@@ -65,14 +67,13 @@ Changes save as you type.
    - Paste a screenshot: on a Mac, **Control+Shift+Command+4** copies one, then **⌘V** pastes it. On Windows, **Windows+Shift+S**, then **Ctrl+V**.
    - Drag a picture in, including the thumbnail a Mac shows after a screenshot.
    - Click **Add a picture of the page you were on**.
-   - Or click **Turn on** next to **Offer screenshots I take**: each time you copy a screenshot and come back to the window, it asks whether to add it.
 4. Press **Send** (or **⌘Enter** / **Ctrl+Enter**). It becomes a ticket for the developer, and the window shows its number, such as JLAF-12.
 
 Nothing is sent until you press Send. Don't put your password in feedback.
 
 ## Optional: AI for unusual errors
 
-Sites word "wrong password" in many ways. Without a key, Chrome's built-in model (where this Chrome has it) or a keyword check handles most of them. To use AI, add your own key under **Settings → AI**. Don't share one key between people.
+Sites word "wrong password" in many ways. Without a key, Chrome's built-in model (where this Chrome has it) or a keyword check handles most of them. To use a cloud AI model instead, add your own key under **Settings → AI**. Don't share one key between people.
 
 ## Updating
 

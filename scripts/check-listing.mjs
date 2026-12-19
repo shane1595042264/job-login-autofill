@@ -68,7 +68,7 @@ expect(brands.length <= 5, `The summary and description name ${brands.length} si
 const over = [...keywords(page)].filter(([, n]) => n >= 5).sort((a, b) => b[1] - a[1]);
 expect(!over.length, `Keywords used five or more times on the listing page: ${over.map(([w, n]) => `${w} (${n})`).join(", ")}.`);
 
-const PRIVACY_FIELDS = ["Single purpose", "storage", "activeTab", "scripting", "clipboardRead", "Host permissions"];
+const PRIVACY_FIELDS = ["Single purpose", "storage", "activeTab", "scripting", "Host permissions"];
 for (const title of [...PRIVACY_FIELDS, "Description", "Test instructions"]) {
   expect(!/—/.test(block(title)), `"${title}" has an em dash.`);
 }

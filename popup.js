@@ -45,6 +45,13 @@ function render() {
     $("toggleSite").hidden = true;
     return;
   }
+  if (platformSkipsPage(tab.url)) {
+    $("host").textContent = host;
+    $("siteState").textContent = "Autofill is off on staff sign-in pages";
+    $("siteState").className = "state off";
+    $("toggleSite").hidden = true;
+    return;
+  }
   const allowMode = cfg.siteMode === "allow";
   const listed = siteEnabled(host, cfg);
   const on = listed && access;

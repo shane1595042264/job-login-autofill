@@ -27,7 +27,7 @@ function showView() {
   }
   $("title").textContent = view.dataset.title;
   $("subline").textContent = view.dataset.subline;
-  document.title = `${view.dataset.title} · Job Login Auto-Fill`;
+  document.title = `${view.dataset.title} · Job Application Login Auto-Fill`;
 }
 window.addEventListener("hashchange", showView);
 $("version").textContent = `Version ${chrome.runtime.getManifest().version}`;
@@ -245,6 +245,11 @@ chrome.storage.onChanged.addListener((changes, area) => {
     if (changes.sites && document.activeElement !== $("sites")) $("sites").value = changes.sites.newValue.join("\n");
   }
   if (area === "local" && (changes.aiKeys || changes.aiPreferredProvider)) renderKeys();
+  // The AI page describes what happens with the AI switch as it is now.
+  if (area === "sync" && changes.aiJudge) {
+    renderKeys();
+    showOnDevice();
+  }
 });
 
 for (const btn of document.querySelectorAll("[data-reveal]")) {
@@ -321,13 +326,19 @@ let keyProviders = [];
 
 async function renderKeys() {
   const { aiKeys: keys = [], aiPreferredProvider: preferred = null } = await chrome.storage.local.get(["aiKeys", "aiPreferredProvider"]);
+  const { aiJudge } = await chrome.storage.sync.get(DEFAULTS);
   keyProviders = keys.map((k) => k.provider);
   const reachable = Object.fromEntries(await Promise.all(Object.entries(AI_ORIGINS).map(async ([p, o]) => [p, await allowed([o])])));
   // A key Chrome won't let the extension reach right now isn't used, even if
   // its last check passed.
   const working = keys.filter((k) => k.status === "ok" && k.defaultModel && reachable[k.provider]);
-  const inUse = working.find((k) => k.provider === preferred) || working[0];
-  $("aiSummary").textContent = inUse
+  // With AI off (the switch above), no key is asked.
+  const inUse = aiJudge ? working.find((k) => k.provider === preferred) || working[0] : null;
+  $("aiSummary").textContent = !aiJudge
+    ? keys.length
+      ? "AI is off, so no key is asked."
+      : ""
+    : inUse
     ? `Asking ${PROVIDER_LABEL[inUse.provider]} (${inUse.preferredModel || inUse.defaultModel}). Each check sends only the text that appeared after the sign-in, usually just the error (at most 1,500 characters): a small fraction of a cent.`
     : keys.length
       ? "No key is working, so the extension falls back to Chrome's on-device AI or a keyword check."
@@ -409,7 +420,9 @@ const ON_DEVICE = {
 
 async function showOnDevice() {
   const state = typeof LanguageModel === "undefined" ? "unavailable" : await LanguageModel.availability(ON_DEVICE_LANGUAGES);
-  $("onDevice").textContent = ON_DEVICE[state] || ON_DEVICE.unavailable;
+  const { aiJudge } = await chrome.storage.sync.get(DEFAULTS);
+  $("onDevice").textContent =
+    state === "available" && !aiJudge ? "Chrome's on-device AI is ready; it's used when AI is on and no key works." : ON_DEVICE[state] || ON_DEVICE.unavailable;
   $("onDeviceDownload").hidden = state !== "downloadable";
 }
 showOnDevice();

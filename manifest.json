@@ -8,9 +8,6 @@
     "activeTab",
     "scripting"
   ],
-  "optional_permissions": [
-    "clipboardRead"
-  ],
   "optional_host_permissions": [
     "https://*/*"
   ],
@@ -34,9 +31,30 @@
         "https://*.taleo.net/*",
         "https://*.brassring.com/*",
         "https://*.avature.net/*",
-        "https://*.jobvite.com/*",
+        "https://*.jobvite.com/*"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
+    },
+    {
+      "js": [
+        "defaults.js",
+        "util.js",
+        "generic.js",
+        "sites/workday.js",
+        "sites/amazon.js",
+        "sites/icims.js",
+        "sites/successfactors.js",
+        "content.js"
+      ],
+      "matches": [
         "https://*.successfactors.com/*",
         "https://*.ns2cloud.com/*"
+      ],
+      "include_globs": [
+        "https://career*",
+        "https://*.successfactors.com/career*",
+        "https://*.ns2cloud.com/career*"
       ],
       "all_frames": true,
       "run_at": "document_idle"
