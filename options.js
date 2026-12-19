@@ -31,6 +31,52 @@ function showView() {
 }
 window.addEventListener("hashchange", showView);
 $("version").textContent = `Version ${chrome.runtime.getManifest().version}`;
+for (const a of document.querySelectorAll("[data-privacy]")) a.href = PRIVACY_URL;
+
+// The feedback window is its own small window, so it stays open while the user
+// takes a screenshot.
+$("feedbackLink").addEventListener("click", (e) => {
+  e.preventDefault();
+  chrome.windows.create({ url: chrome.runtime.getURL("feedback.html"), type: "popup", width: 520, height: 700 });
+});
+
+// --- What Chrome allows ---------------------------------------------------------
+// Job platforms work from install. Every other site, Gmail and the AI providers
+// need Chrome's OK, asked for when the setting that needs it is turned on.
+
+const allowed = (origins) => (origins.length ? chrome.permissions.contains({ origins }) : Promise.resolve(true));
+const request = (origins) => (origins.length ? chrome.permissions.request({ origins }).catch(() => false) : Promise.resolve(true));
+
+async function missingSiteOrigins() {
+  const cfg = await chrome.storage.sync.get(DEFAULTS);
+  const missing = [];
+  for (const o of siteOrigins(cfg)) if (!(await allowed([o]))) missing.push(o);
+  return { cfg, missing };
+}
+
+async function showAccess() {
+  const { cfg, missing } = await missingSiteOrigins();
+  $("siteAccess").hidden = !missing.length;
+  $("siteAccessText").textContent =
+    cfg.siteMode !== "allow"
+      ? "Chrome hasn't allowed the extension on all websites yet, so it only runs on job platforms."
+      : `Chrome hasn't allowed the extension on ${missing.map((o) => o.replace(/^https:\/\/(\*\.)?|\/\*$/g, "")).join(", ")} yet.`;
+  $("gmailAccess").hidden = !(cfg.autoCode && !(await allowed([GMAIL_ORIGIN])));
+}
+chrome.permissions.onAdded.addListener(() => (showAccess(), renderKeys()));
+chrome.permissions.onRemoved.addListener(() => (showAccess(), renderKeys()));
+
+$("siteAllow").addEventListener("click", async () => {
+  // The click must reach Chrome first, so the origins are worked out from the page.
+  const siteMode = document.querySelector('input[name="siteMode"]:checked')?.value;
+  const origins = siteOrigins({ siteMode, sites: parseSites($("sites").value) });
+  if (!(await request(origins))) stamp("Chrome didn't allow it");
+  showAccess();
+});
+$("gmailAllow").addEventListener("click", async () => {
+  if (!(await request([GMAIL_ORIGIN]))) stamp("Chrome didn't allow it");
+  showAccess();
+});
 
 // --- Saving -----------------------------------------------------------------
 
@@ -59,10 +105,12 @@ function debounced(fn) {
   };
 }
 
+// One site per line, saved the way it's matched (normalizeSite), so the list
+// shows what actually fills: "https://*.ACME.com/jobs" is saved as acme.com.
 function parseSites(text) {
   return text
     .split("\n")
-    .map((s) => s.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, ""))
+    .map((s) => normalizeSite(s.trim().replace(/^https?:\/\//i, "").replace(/\/.*$/, "")))
     .filter(Boolean);
 }
 
@@ -93,6 +141,7 @@ function showScope(email) {
   $("sites").value = data.sites.join("\n");
   showSiteList();
   showScope(account.email);
+  showAccess();
   // New users start with the narrow choices; someone already using the
   // extension sees the settings they have.
   $("startGmail").checked = setup.hasLogin && data.autoCode;
@@ -103,14 +152,32 @@ function showScope(email) {
 $("agree").addEventListener("click", async () => {
   const siteMode = document.querySelector('input[name="startSiteMode"]:checked').value;
   const autoCode = $("startGmail").checked;
+  // Ask Chrome for what these choices need, while the click still counts: every
+  // site for "Every site except a block list", and Gmail. Nothing more, since
+  // this screen names nothing more. Other sites already on the "Only these"
+  // list (from an older version, or synced from another computer) are allowed
+  // later from Sites, which names them.
+  const origins = [...(siteMode === "block" ? [EVERY_SITE] : []), ...(autoCode ? [GMAIL_ORIGIN] : [])];
+  if (!(await request(origins))) {
+    $("agreeNote").textContent = "Chrome didn't allow it, so nothing was turned on. Choose Allow when Chrome asks, or pick job platforms only and leave Gmail off.";
+    $("agreeNote").classList.add("error");
+    return;
+  }
   await chrome.storage.sync.set({ siteMode, autoCode });
+  // Redo the Sites and Gmail notes: they were worked out from the settings
+  // before this choice.
+  await showAccess();
   const res = await ask({ type: "giveConsent" });
   if (res.error) return stamp(res.error);
   $("autoCode").checked = autoCode;
   document.querySelector(`input[name="siteMode"][value="${siteMode}"]`).checked = true;
   showSiteList();
   consented = true;
-  history.replaceState(null, "", "#account");
+  // Land on Sites if listed sites still need Chrome's OK: its note names them
+  // and has the Allow button. Without a login nothing fills anyway, so then
+  // Account comes first.
+  const toSites = $("email").value && (await missingSiteOrigins()).missing.length;
+  history.replaceState(null, "", toSites ? "#sites" : "#account");
   showView();
   window.scrollTo(0, 0);
   if (!$("email").value) $("email").focus();
@@ -119,18 +186,57 @@ $("agree").addEventListener("click", async () => {
 for (const id of ACCOUNT_FIELDS) $(id).addEventListener("input", debounced(() => saveAccountField(id)));
 $("codeEmail").addEventListener("input", debounced(() => save({ codeEmail: $("codeEmail").value.trim() })));
 $("email").addEventListener("input", () => showScope($("email").value.trim()));
-for (const id of SWITCHES) $(id).addEventListener("change", () => save({ [id]: $(id).checked }));
+for (const id of SWITCHES.filter((id) => id !== "autoCode")) $(id).addEventListener("change", () => save({ [id]: $(id).checked }));
+
+// Gmail: turning it on asks Chrome for mail.google.com; turning it off gives
+// that back.
+$("autoCode").addEventListener("change", async () => {
+  const on = $("autoCode").checked;
+  if (on && !(await request([GMAIL_ORIGIN]))) {
+    $("autoCode").checked = false;
+    return stamp("Chrome didn't allow it");
+  }
+  if (!on) await chrome.permissions.remove({ origins: [GMAIL_ORIGIN] }).catch(() => {});
+  save({ autoCode: on });
+  showAccess();
+});
 for (const radio of document.querySelectorAll('input[name="mode"]')) {
   radio.addEventListener("change", () => save({ mode: radio.value }));
 }
 for (const radio of document.querySelectorAll('input[name="siteMode"]')) {
-  radio.addEventListener("change", () => {
+  radio.addEventListener("change", async () => {
+    const origins = siteOrigins({ siteMode: radio.value, sites: parseSites($("sites").value) });
+    if (radio.value === "allow") return onlyTheseSites(origins);
+    if (!(await request(origins))) {
+      // Chrome said no: stay as before.
+      const { siteMode } = await chrome.storage.sync.get(DEFAULTS);
+      document.querySelector(`input[name="siteMode"][value="${siteMode}"]`).checked = true;
+      showSiteList();
+      return stamp("Chrome didn't allow it");
+    }
     showSiteList();
-    save({ siteMode: radio.value });
+    chrome.storage.sync.set({ siteMode: radio.value }, () => (stamp("Saved"), showAccess()));
   });
 }
+
+// "Only these" doesn't need access to all websites, so it's given back. Chrome
+// then also takes back everything that access covered, even Gmail and AI
+// providers allowed on their own (checked in Chrome 140). So, in the same
+// click, Chrome is asked again for what's still in use: the listed sites,
+// Gmail if it's on, and the providers of saved AI keys. If the user says no,
+// the Sites, Gmail and AI notes each offer Allow or Re-check.
+async function onlyTheseSites(listed) {
+  const keep = [...new Set([...listed, ...($("autoCode").checked ? [GMAIL_ORIGIN] : []), ...keyProviders.map((p) => AI_ORIGINS[p]).filter(Boolean)])];
+  showSiteList();
+  // Saved first, so the choice holds even if this page closes while Chrome asks.
+  chrome.storage.sync.set({ siteMode: "allow" });
+  await chrome.permissions.remove({ origins: [EVERY_SITE] }).catch(() => {}); // fails harmlessly if it wasn't allowed
+  const ok = await request(keep);
+  stamp(ok ? "Saved" : "Saved. Chrome didn't allow everything again");
+  showAccess();
+}
 $("blockedSites").addEventListener("input", debounced(() => save({ blockedSites: parseSites($("blockedSites").value) })));
-$("sites").addEventListener("input", debounced(() => save({ sites: parseSites($("sites").value) })));
+$("sites").addEventListener("input", debounced(() => chrome.storage.sync.set({ sites: parseSites($("sites").value) }, () => (stamp("Saved"), showAccess()))));
 
 // Keep the lists current if the popup's Exclude button changes them meanwhile.
 chrome.storage.onChanged.addListener((changes, area) => {
@@ -179,6 +285,10 @@ $("addKeyForm").addEventListener("submit", async (e) => {
   const raw = $("newKey").value.trim();
   const d = detectProvider(raw);
   if (!d.provider) return note(d.reason, true);
+  // Each provider's address is allowed when its key is added.
+  if (!(await request([AI_ORIGINS[d.provider]]))) {
+    return note(`Chrome didn't allow the extension to reach ${PROVIDER_LABEL[d.provider]}, so the key wasn't added.`, true);
+  }
   $("addKey").disabled = true;
   $("addKey").textContent = "Checking…";
   note(`Listing your ${PROVIDER_LABEL[d.provider]} models and trying the cheapest…`);
@@ -205,12 +315,20 @@ function el(tag, props = {}, children = []) {
   return node;
 }
 
+// Providers of the saved keys, so switching to "Only these" can ask Chrome for
+// them again without first waiting on storage.
+let keyProviders = [];
+
 async function renderKeys() {
   const { aiKeys: keys = [], aiPreferredProvider: preferred = null } = await chrome.storage.local.get(["aiKeys", "aiPreferredProvider"]);
-  const working = keys.filter((k) => k.status === "ok" && k.defaultModel);
+  keyProviders = keys.map((k) => k.provider);
+  const reachable = Object.fromEntries(await Promise.all(Object.entries(AI_ORIGINS).map(async ([p, o]) => [p, await allowed([o])])));
+  // A key Chrome won't let the extension reach right now isn't used, even if
+  // its last check passed.
+  const working = keys.filter((k) => k.status === "ok" && k.defaultModel && reachable[k.provider]);
   const inUse = working.find((k) => k.provider === preferred) || working[0];
   $("aiSummary").textContent = inUse
-    ? `Asking ${PROVIDER_LABEL[inUse.provider]} (${inUse.preferredModel || inUse.defaultModel}). Each check sends only the new error text, a few dozen tokens: a small fraction of a cent.`
+    ? `Asking ${PROVIDER_LABEL[inUse.provider]} (${inUse.preferredModel || inUse.defaultModel}). Each check sends only the text that appeared after the sign-in, usually just the error (at most 1,500 characters): a small fraction of a cent.`
     : keys.length
       ? "No key is working, so the extension falls back to Chrome's on-device AI or a keyword check."
       : "";
@@ -226,7 +344,9 @@ async function renderKeys() {
 
       const status = el("div", {
         className: "key-status",
-        textContent: ok ? `Working · ${model} · checked ${ago(k.checkedAt)}` : `Failing: ${k.lastError} · checked ${ago(k.checkedAt)}`,
+        textContent: !reachable[k.provider]
+          ? `Chrome hasn't allowed the extension to reach ${PROVIDER_LABEL[k.provider]}. Re-check to allow it.`
+          : ok ? `Working · ${model} · checked ${ago(k.checkedAt)}` : `Failing: ${k.lastError} · checked ${ago(k.checkedAt)}`,
       });
 
       // What the key does, on the real error that started all this.
@@ -249,6 +369,7 @@ async function renderKeys() {
 
       const recheck = el("button", { type: "button", textContent: "Re-check" });
       recheck.addEventListener("click", async () => {
+        if (!(await request([AI_ORIGINS[k.provider]]))) return stamp("Chrome didn't allow it");
         recheck.disabled = true;
         recheck.textContent = "Checking…";
         await ask({ type: "aiRecheck", id: k.id });
@@ -258,14 +379,14 @@ async function renderKeys() {
         if (confirm(`Remove the ${PROVIDER_LABEL[k.provider]} key ending ${k.keyHint}?`)) ask({ type: "aiRemove", id: k.id });
       });
       const controls = el("div", { className: "key-controls" }, [select]);
-      if (ok && working.length > 1 && k !== inUse) {
+      if (working.includes(k) && working.length > 1 && k !== inUse) {
         const first = el("button", { type: "button", textContent: "Use first" });
         first.addEventListener("click", () => ask({ type: "aiUseFirst", provider: k.provider }));
         controls.append(first);
       }
       controls.append(recheck, remove);
 
-      return el("div", { className: `key${ok ? "" : " failing"}` }, [
+      return el("div", { className: `key${ok && reachable[k.provider] ? "" : " failing"}` }, [
         el("div", { className: "key-mono", textContent: PROVIDER_LABEL[k.provider][0], ariaHidden: "true" }),
         head,
         status,

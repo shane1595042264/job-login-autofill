@@ -25,7 +25,10 @@
     <a href="#ai" data-nav="ai">AI</a>
     <a href="#gmail" data-nav="gmail">Gmail</a>
     <a href="#sites" data-nav="sites">Sites</a>
-    <div class="version"><span id="version"></span> · <a href="https://github.com/shane1595042264/job-login-autofill/blob/main/PRIVACY.md" target="_blank" rel="noopener">Privacy</a></div>
+    <div class="sidebar-foot">
+      <a href="feedback.html" id="feedbackLink">Send feedback</a>
+      <div class="version"><span id="version"></span> · <a data-privacy target="_blank" rel="noopener">Privacy</a></div>
+    </div>
   </nav>
 
   <main class="canvas">
@@ -36,11 +39,11 @@
     <p class="subline" id="subline"></p>
 
     <!-- First run: shown alone until the user agrees -->
-    <section data-view="start" data-title="Before you start" data-subline="The extension does nothing until you turn it on here. This is what it uses and why.">
+    <section data-view="start" data-title="Before you start" data-subline="The extension fills in and reads nothing until you turn it on here. This is what it uses and why.">
       <div class="row">
         <div class="row-label">
           <h2>What it uses</h2>
-          <p>Nothing goes to the extension's developer. There is no server and no tracking.</p>
+          <p>Nothing goes to the extension's developer unless you send feedback. There is no tracking.</p>
         </div>
         <div class="panel">
           <dl class="uses">
@@ -49,9 +52,11 @@
             <dt>Pages you visit</dt>
             <dd>It looks for sign-in and sign-up forms on the sites you allow, clicks their Sign in and Create account buttons, and reads the error after a rejected sign-in.</dd>
             <dt>Terms and privacy notices</dt>
-            <dd>On Workday, iCIMS and SuccessFactors sign-up forms it ticks or accepts the required notice for you. To read and accept them yourself, turn off automatic submitting under Signing in.</dd>
+            <dd>On Workday, iCIMS and SuccessFactors sign-up forms it ticks the box or presses Accept for the employer's terms and privacy notice, which means you agree to them without reading them. On iCIMS it picks the narrowest consent: this job only. To read and accept them yourself, turn off automatic submitting under Signing in.</dd>
             <dt>AI, only if you add a key</dt>
-            <dd>The text of an unfamiliar sign-in error goes to the AI provider whose key you added, with email addresses removed.</dd>
+            <dd>When a sign-in is rejected with wording it doesn't know, the text that newly appeared on the page (usually just the error, at most 1,500 characters) goes to the AI provider whose key you added, with email addresses and your saved name and phone number blanked out.</dd>
+            <dt>Feedback, only if you send it</dt>
+            <dd>What you write in the feedback window and any pictures you add go to the developer as a ticket, with the extension's version, your browser, and the site you were on unless you leave it out. Sending also gives the server your IP address: it keeps a scrambled form for about an hour to stop abuse, and its host, Railway, keeps routine request logs that include it.</dd>
           </dl>
         </div>
       </div>
@@ -65,14 +70,14 @@
             <input type="radio" name="startSiteMode" value="allow">
             <span>
               <span class="switch-title">Job platforms only</span>
-              <span class="switch-desc">Workday, Amazon Jobs, iCIMS, Taleo, SuccessFactors and similar. Add any other site from the toolbar popup.</span>
+              <span class="switch-desc">Workday and the other big hiring platforms. Add any other site from the toolbar popup, and Chrome asks you to allow it.</span>
             </span>
           </label>
           <label class="choice">
             <input type="radio" name="startSiteMode" value="block">
             <span>
               <span class="switch-title">Every site except a block list</span>
-              <span class="switch-desc">Also covers companies' own career sites, but your job-site login is submitted on any sign-in page that isn't on the list, shops and forums included.</span>
+              <span class="switch-desc">Also covers companies' own career sites, but your job-site login is submitted on any sign-in page that isn't on the list, shops and forums included. A Gmail code is typed in there only when the email comes from that site's own domain. Chrome asks you to allow access to all websites.</span>
             </span>
           </label>
         </div>
@@ -86,7 +91,7 @@
           <label class="switch-row">
             <span>
               <span class="switch-title">Read verification codes and links from my Gmail</span>
-              <span class="switch-desc">When a job site sends a code, it checks your unread inbox mail for that message, then types the code or opens the link. Nothing from your mail is saved or sent anywhere else.</span>
+              <span class="switch-desc">When a job site sends a code, it checks your unread inbox mail for that message and types the code. For a verification link, it opens that email in a background Gmail tab, which usually marks it as read, takes the link, closes the tab and opens the link. The extension keeps nothing from your mail and sends it nowhere else. Chrome asks you to allow access to Gmail.</span>
             </span>
             <input type="checkbox" class="switch" id="startGmail">
           </label>
@@ -94,7 +99,7 @@
       </div>
       <div class="agree">
         <button type="button" class="primary" id="agree">Agree and turn on</button>
-        <p class="note">By agreeing you let the extension use this data as described here and in the <a href="https://github.com/shane1595042264/job-login-autofill/blob/main/PRIVACY.md" target="_blank" rel="noopener">privacy policy</a>.</p>
+        <p class="note" id="agreeNote">By agreeing you let the extension use this data as described here and in the <a data-privacy target="_blank" rel="noopener">privacy policy</a>.</p>
       </div>
     </section>
 
@@ -209,7 +214,7 @@
       <div class="row">
         <div class="row-label">
           <h2>API keys</h2>
-          <p>Paste a key from any provider. The provider is worked out from the key, the cheapest model that answers is chosen, and the key stays on this computer.</p>
+          <p>Paste a key from one of the providers listed below. The provider is worked out from the key, the cheapest model that answers is chosen, and the key stays on this computer. On a free plan the provider may let its staff read what's sent (Google's free Gemini plan does), so use a paid key if that matters to you.</p>
           <p class="row-summary" id="aiSummary"></p>
         </div>
         <div class="panel">
@@ -254,14 +259,15 @@
           <label class="switch-row">
             <span>
               <span class="switch-title">Read codes and verification links</span>
-              <span class="switch-desc">Types the code in, or opens the link in the same tab.</span>
+              <span class="switch-desc">Types the code in. For a verification link, it opens the email in a background tab, which usually marks it as read, then opens the link in the same tab.</span>
             </span>
             <input type="checkbox" class="switch" id="autoCode">
           </label>
+          <p class="note error access" id="gmailAccess" hidden>Chrome hasn't allowed the extension to read Gmail, so codes aren't read. <button type="button" class="secondary" id="gmailAllow">Allow</button></p>
           <div class="field">
             <label for="codeEmail">Gmail account to read</label>
             <input type="email" id="codeEmail" autocomplete="off" spellcheck="false" aria-describedby="codeEmailNote">
-            <p class="note" id="codeEmailNote">Leave empty to use your sign-in email.</p>
+            <p class="note" id="codeEmailNote">Leave empty to use your sign-in email. Saved in Chrome's synced settings.</p>
           </div>
         </div>
       </div>
@@ -279,16 +285,17 @@
             <input type="radio" name="siteMode" value="block">
             <span>
               <span class="switch-title">Everywhere except these</span>
-              <span class="switch-desc">Banks, email and big sign-in providers start on the list.</span>
+              <span class="switch-desc">Banks, email and big sign-in providers start on the list. Needs Chrome's OK for all websites.</span>
             </span>
           </label>
           <label class="choice">
             <input type="radio" name="siteMode" value="allow">
             <span>
               <span class="switch-title">Only these</span>
-              <span class="switch-desc">Workday, iCIMS, Taleo and the other job platforms start on the list.</span>
+              <span class="switch-desc">Workday and the other big hiring platforms start on the list. Chrome asks once for each other site you add.</span>
             </span>
           </label>
+          <p class="note error access" id="siteAccess" hidden><span id="siteAccessText"></span> <button type="button" class="secondary" id="siteAllow">Allow</button></p>
           <div class="field" id="blockedBox">
             <label for="blockedSites">Never fill on</label>
             <textarea id="blockedSites" rows="12" spellcheck="false"></textarea>

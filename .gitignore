@@ -5,3 +5,5 @@ node_modules/
 *.pem
 .env
 dist/
+.env.*
+.claude/settings.local.json

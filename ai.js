@@ -110,7 +110,7 @@ function rankModels(provider, ids) {
 // --- Calls ------------------------------------------------------------------
 
 // kind: "auth" (bad key), "quota" (no credit), "model" (that model won't run),
-// "rate", "timeout", or "other".
+// "permission" (Chrome doesn't allow that provider), "rate", "timeout", or "other".
 class ProviderError extends Error {
   constructor(kind, status, message) {
     super(message);
@@ -130,6 +130,11 @@ function errorKind(status, message) {
 }
 
 async function callProvider(url, init) {
+  // Each provider's address is allowed in Chrome when its key is added.
+  const { host, origin } = new URL(url);
+  if (!(await chrome.permissions.contains({ origins: [`${origin}/*`] }))) {
+    throw new ProviderError("permission", 0, `Chrome hasn't allowed the extension to reach ${host}. Press Re-check under Settings → AI and choose Allow.`);
+  }
   let res;
   try {
     res = await fetch(url, { ...init, signal: AbortSignal.timeout(AI_CALL_TIMEOUT_MS) });
@@ -237,6 +242,8 @@ const JUDGE_SYSTEM =
 const SAMPLE_LOGIN_ERROR = "The user name and password combination you entered does not correspond to a registered user.";
 const MAX_MODEL_PROBES = 4;
 const EMAIL_RE = /[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}/gi;
+const WORD_RE = /[\p{L}\p{M}]+/gu; // a run of letters, in any language
+const PHONE_LIKE_RE = /\+?\(?\d[\d\s().-]{5,}\d/g; // digits with the spaces, dashes, dots and brackets phone numbers use
 
 const pageTextPrompt = (text) => `Text on the page:\n"""\n${text}\n"""`;
 
@@ -382,14 +389,39 @@ function pickKey({ keys, preferred }) {
   return working.find((k) => k.provider === preferred) || working[0] || null;
 }
 
+// Sites echo back what was typed, and the AI doesn't need it. Email addresses,
+// the saved first and last name, and the saved phone number are blanked out,
+// addresses first so a name inside one can't leave part of it behind. Names are
+// matched as whole words in any case, so "Rob" catches "ROB LEE" but leaves
+// "Robot check" alone. A phone number is matched by its last 7 digits, however
+// the page writes it. Worker only: loadAccount is in vault.js.
+async function maskPersonal(rawText) {
+  const { firstName, lastName, phone } = await loadAccount();
+  const names = new Set(`${firstName || ""} ${lastName || ""}`.toLowerCase().match(WORD_RE)?.filter((w) => w.length > 1));
+  let text = String(rawText)
+    .replace(EMAIL_RE, "[email]")
+    .replace(WORD_RE, (w) => (names.has(w.toLowerCase()) ? "[name]" : w));
+  const last7 = String(phone || "").replace(/\D/g, "").slice(-7);
+  if (last7.length === 7) text = text.replace(PHONE_LIKE_RE, (m) => (m.replace(/\D/g, "").includes(last7) ? "[phone]" : m));
+  return text;
+}
+
 // {failed: true/false, via} from the user's key, else Chrome's on-device model;
 // {failed: null} when AI is off or there's none. Errors reach the content
 // script, which then falls back to its keyword check.
 async function judgeLoginError(rawText) {
-  const text = rawText.replace(EMAIL_RE, "[email]"); // sites echo the address back; the AI doesn't need it
   const { aiJudge } = await chrome.storage.sync.get(DEFAULTS);
   if (!aiJudge) return { failed: null };
-  const k = pickKey(await loadKeys());
+  const text = await maskPersonal(rawText);
+  // Only keys whose provider Chrome allows right now. A key that lost access
+  // isn't marked failing, so it works again as soon as Chrome allows it.
+  const { keys, preferred } = await loadKeys();
+  const usable = [];
+  for (const key of keys) {
+    const origin = AI_ORIGINS[key.provider];
+    if (origin && (await chrome.permissions.contains({ origins: [origin] }))) usable.push(key);
+  }
+  const k = pickKey({ keys: usable, preferred });
   if (k) {
     const model = k.preferredModel || k.defaultModel;
     try {

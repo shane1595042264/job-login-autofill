@@ -5,15 +5,22 @@
 // Create account button. It only submits when every visible field in the form
 // is one it recognizes, so it won't click through real application pages.
 const Generic = (() => {
+  const PHONE_RE = /phone|mobile|cell/i;
   // Order matters: the first rule that matches a field wins.
   const FIELD_RULES = [
     ["code", /otp|verif|one.?time|code/i], // emailed verification codes
     ["password", /pass(word)?|pwd/i],
     ["firstName", /given|first.?name|fname/i],
     ["lastName", /family|last.?name|surname|lname/i],
-    ["phone", /phone|mobile|cell/i],
+    ["phone", PHONE_RE],
     ["email", /e-?mail|user.?name|user.?id|login/i],
   ];
+  // ZIP, postal, promo, gift card, referral and invitation codes, a phone's
+  // country or area code, a card's security code (CVC) and job codes say "code"
+  // too but aren't emailed verification codes.
+  const NOT_A_CODE_RE = /postal|post.?code|zip|promo|coupon|discount|voucher|gift.?(card|code)|referral|invit\w*.?code|(country|area|dial(l?ing)?|calling|phone).?code|country\W+(phone|calling|dial\w*)\W+code|cvc|cvv|card\W*(security\W*)?code|(job|req\w*|position).?code/i;
+  // A whole phone number: "Mobile phone (with country code)", "Phone number, including area code".
+  const WITH_CODE_RE = /(with|incl\w*)[^)]*(country|area).?code/i;
   const COUNTRY_RE = /country|region/i; // dropdowns: country, or country calling code
   // Email and password are filled on any form (unless disabled) and refilled if
   // cleared; other kinds are filled once, and only on login/sign-up steps.
@@ -61,7 +68,13 @@ const Generic = (() => {
     const text = describe(el);
     if (el.tagName === "SELECT") return COUNTRY_RE.test(text) ? "country" : null;
     if (el.type === "password") return /otp|one.?time|verification|passcode/i.test(text) ? "code" : "password";
-    for (const [kind, re] of FIELD_RULES) if (re.test(text)) return kind;
+    for (const [kind, re] of FIELD_RULES) {
+      if (!re.test(text)) continue;
+      // Not a verification code: left unknown, so it isn't filled and the form
+      // isn't submitted. A separate area-code box isn't given the whole phone number.
+      if (kind === "code" && NOT_A_CODE_RE.test(text)) return PHONE_RE.test(text) && WITH_CODE_RE.test(text) ? "phone" : null;
+      return kind;
+    }
     if (el.type === "email") return "email";
     if (el.type === "tel") return "phone";
     return null;
@@ -140,7 +153,8 @@ const Generic = (() => {
     sendToBackground(
       { type: "getCode", since: Date.now() - CODE_LOOKBACK_MS, from: site?.codeFrom || "" },
       (res) => {
-        if (!res?.code) return;
+        // Gmail, the extension or this site may have been turned off while the worker was waiting.
+        if (!res?.code || !config.autoCode || !stillOn()) return;
         codes.set(el, res.code);
         tick(site);
       }
@@ -244,7 +258,7 @@ const Generic = (() => {
       sendToBackground({ type: "judgeLoginError", text }, (res) => {
         const verdict = typeof res?.failed === "boolean" ? res.failed : FAILURE_HINT_RE.test(text);
         verdicts.set(text, verdict);
-        if (verdict) tick(site);
+        if (verdict && stillOn()) tick(site);
       });
     }
     const verdict = verdicts.get(text);
@@ -336,7 +350,14 @@ const Generic = (() => {
     }, SUBMIT_DELAY_MS);
   }
 
+  // Answers from the worker can arrive after the user switched the extension
+  // off or excluded this site, and they re-run tick() directly.
+  function stillOn() {
+    return config.enabled && siteEnabled(location.hostname, config);
+  }
+
   function tick(siteHints) {
+    if (!stillOn()) return;
     site = siteHints;
     clickSiteButtons();
     if (config.autoSubmit) {

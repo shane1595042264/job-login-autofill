@@ -13,12 +13,22 @@ importScripts("defaults.js", "vault.js", "ai.js");
 const POLL_MS = 4000;
 const GIVE_UP_MS = 3 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 15 * 1000;
+// How far back a page may ask about email, so it can't reach older mail. A code
+// is typed in within a minute or two of being sent; Workday reuses a
+// verification email for up to 30 minutes.
+const MAX_CODE_AGE_MS = 5 * 60 * 1000;
+const MAX_LINK_AGE_MS = 30 * 60 * 1000;
 const CODE_EMAIL_RE = /code|verif|one.?time|otp|passcode|confirm/i;
 const VERIFY_EMAIL_RE = /verif|confirm|activat/i;
 const LINK_TEXT_RE = /verif|confirm|activat/i;
 const GMAIL_TAB_TIMEOUT_MS = 30 * 1000;
+const MAX_JUDGE_CHARS = 1500;
 const usedCodes = new Set();
 const usedEmails = new Set(); // verification emails whose link was already opened
+
+// The login, consent and AI keys change only from the extension's own pages.
+// Content scripts run inside web pages, so a message from one could be forged.
+const PAGES_ONLY = new Set(["saveAccount", "giveConsent", "aiAddKey", "aiRecheck", "aiRemove", "aiSetModel", "aiUseFirst"]);
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   const handlers = {
@@ -26,9 +36,17 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     saveAccount: () => saveAccount(msg.account).then(() => ({})),
     giveConsent: () => giveConsent().then(() => ({})),
     getSetup: async () => ({ consented: await hasConsent(), hasLogin: await loadAccount().then((a) => !!(a.email && a.password)) }),
-    getCode: () => waitForCode(msg).then((code) => ({ code })),
-    verifyEmail: () => verifyFromEmail(msg, sender.tab?.id),
-    judgeLoginError: () => judgeLoginError(msg.text),
+    getCode: async () => {
+      const mail = await mailAllowedFor(sender);
+      return { code: mail ? await waitForCode({ ...msg, base: mail.base }, () => mailAllowedFor(sender)) : null };
+    },
+    verifyEmail: async () => {
+      const mail = await mailAllowedFor(sender);
+      return mail ? verifyFromEmail({ ...msg, base: mail.base }, sender.tab?.id, () => mailAllowedFor(sender)) : { found: false };
+    },
+    // Only for a page the login may be filled on, and never more than the
+    // 1,500 characters a content script sends, whatever the message says.
+    judgeLoginError: async () => ((await pageAllowed(sender)) ? judgeLoginError(String(msg.text || "").slice(0, MAX_JUDGE_CHARS)) : { failed: null }),
     aiAddKey: () => addKey(msg.key),
     aiRecheck: () => recheckKey(msg.id).then(() => ({})),
     aiRemove: () => removeKey(msg.id).then(() => ({})),
@@ -36,6 +54,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     aiUseFirst: () => useProviderFirst(msg.provider).then(() => ({})),
   };
   if (!handlers[msg?.type]) return;
+  if (PAGES_ONLY.has(msg.type) && !fromOwnPage(sender)) return;
   ready.then(handlers[msg.type]).then(reply, (err) => reply({ error: err.message || String(err) }));
   return true; // reply asynchronously
 });
@@ -49,18 +68,146 @@ ready.then(moveOldGeminiKey);
 
 // Ask for consent right after installing (or updating from a version that didn't).
 chrome.runtime.onInstalled.addListener(async () => {
+  syncUserSites();
   if (!(await hasConsent())) chrome.runtime.openOptionsPage();
 });
+
+// --- Where the content script runs ------------------------------------------
+// The manifest injects it on job platforms. Anywhere else it runs only where
+// Chrome has allowed it: each added site in "Only these" mode, or every site in
+// "Everywhere except" mode. The registration follows the settings and the
+// permissions, and tabs already open on a newly allowed site get it at once.
+
+const USER_SITES = "user-sites";
+const PLATFORM_MATCHES = chrome.runtime.getManifest().content_scripts[0].matches;
+
+let syncing = Promise.resolve();
+function syncUserSites() {
+  syncing = syncing.then(syncUserSitesNow).catch((err) => console.error("Couldn't update where the extension runs:", err));
+  return syncing;
+}
+
+async function syncUserSitesNow() {
+  const cfg = await chrome.storage.sync.get(DEFAULTS);
+  const matches = [];
+  for (const origin of siteOrigins(cfg)) if (await chrome.permissions.contains({ origins: [origin] })) matches.push(origin);
+  const [current] = await chrome.scripting.getRegisteredContentScripts({ ids: [USER_SITES] });
+  if (!matches.length) {
+    if (current) await chrome.scripting.unregisterContentScripts({ ids: [USER_SITES] });
+    return;
+  }
+  const script = { id: USER_SITES, js: CONTENT_SCRIPTS, matches, excludeMatches: PLATFORM_MATCHES, allFrames: true, runAt: "document_idle", persistAcrossSessions: true };
+  if (current) await chrome.scripting.updateContentScripts([script]);
+  else await chrome.scripting.registerContentScripts([script]);
+  const added = matches.filter((m) => !current?.matches.includes(m));
+  if (added.length) await injectIntoOpenTabs(added, cfg);
+}
+
+// Tabs already open on a site that was just allowed get the content script
+// now, rather than after a reload. Only frames on sites these settings let it
+// fill get it, so an ad or payment frame from another site is left alone. Job
+// platforms are skipped (the manifest covers them), and so are frames that
+// have it already.
+async function injectIntoOpenTabs(patterns, cfg) {
+  const tabs = await chrome.tabs.query({ url: patterns }).catch(() => []);
+  for (const tab of tabs) {
+    try {
+      if (onJobPlatform(new URL(tab.url).hostname)) continue;
+      const frames = await chrome.scripting.executeScript({
+        target: { tabId: tab.id, allFrames: true },
+        func: () => [typeof registerSite === "function", location.hostname],
+      });
+      const missing = frames
+        .filter(({ result }) => {
+          const [hasScript, host] = Array.isArray(result) ? result : [];
+          return hasScript === false && !!host && !onJobPlatform(host) && siteEnabled(host, cfg);
+        })
+        .map((f) => f.frameId);
+      if (missing.length) await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: missing }, files: CONTENT_SCRIPTS });
+    } catch {
+      // A tab Chrome won't script (the Web Store, an error page): leave it.
+    }
+  }
+}
+
+chrome.runtime.onStartup.addListener(syncUserSites);
+chrome.permissions.onAdded.addListener(syncUserSites);
+chrome.permissions.onRemoved.addListener(syncUserSites);
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "sync" && (changes.siteMode || changes.sites)) syncUserSites();
+});
+
+// The extension's own pages (settings, popup). Chrome sets sender.url itself,
+// so a web page can't pass for one.
+const fromOwnPage = (sender) => !!sender.url?.startsWith(chrome.runtime.getURL(""));
 
 // Who gets the login: our own settings page always; a web page only once the
 // user has agreed, autofill is on for that site, and the connection is encrypted.
 async function accountFor(sender) {
-  if (sender.url?.startsWith(chrome.runtime.getURL(""))) return loadAccount();
+  if (fromOwnPage(sender)) return loadAccount();
   const cfg = await chrome.storage.sync.get(DEFAULTS);
   const { protocol, hostname } = new URL(sender.url);
   const secure = protocol === "https:" || /^(localhost|127\.0\.0\.1)$/.test(hostname);
   if (!secure || !cfg.enabled || !siteEnabled(hostname, cfg) || !(await hasConsent())) return ACCOUNT_DEFAULTS;
   return loadAccount();
+}
+
+// Whether a page may have Gmail read for it: only an https page that may get
+// the login, with Gmail on. Job platforms and sites on the user's list take
+// codes as before. Any other site (only in "Everywhere except" mode) takes only
+// email sent from its own domain, so a page can't collect a code that another
+// service sent. Returns null for no, else {base}: the domain the email must
+// come from, or null for any sender.
+async function mailAllowedFor(sender) {
+  const cfg = await pageAllowed(sender);
+  if (!cfg?.autoCode) return null;
+  const { hostname } = new URL(sender.url);
+  if (onJobPlatform(hostname) || hostMatches(hostname, cfg.sites)) return { base: null };
+  const base = registrableDomain(hostname);
+  return base ? { base } : null;
+}
+
+// Whether the login may be used for the page that sent a message: an https
+// page, with the extension on, this site allowed and the user's agreement.
+// Returns the settings, or null for no.
+async function pageAllowed(sender) {
+  if (!sender.url) return null;
+  const cfg = await chrome.storage.sync.get(DEFAULTS);
+  const { protocol, hostname } = new URL(sender.url);
+  if (protocol !== "https:" || !cfg.enabled || !siteEnabled(hostname, cfg) || !(await hasConsent())) return null;
+  return cfg;
+}
+
+// Hosts where anyone can get their own subdomain, so each subdomain counts as a
+// separate site: one Firebase app mustn't get codes that another one emailed.
+const SHARED_HOSTS = new Set([
+  "github.io", "gitlab.io", "pages.dev", "workers.dev", "web.app", "firebaseapp.com", "appspot.com", "herokuapp.com",
+  "netlify.app", "vercel.app", "onrender.com", "up.railway.app", "fly.dev", "glitch.me", "surge.sh", "azurewebsites.net",
+  "cloudfront.net", "amazonaws.com", "blogspot.com", "wordpress.com", "wixsite.com", "squarespace.com", "myshopify.com",
+  "zendesk.com", "freshdesk.com", "ngrok.io", "ngrok-free.app", "repl.co", "replit.app",
+]);
+
+// Country domains that sell names one level down, like acme.co.uk or acme.com.au.
+const SECOND_LEVEL_LABELS = new Set(["co", "com", "net", "org", "ac", "gov", "edu", "ne", "or", "go", "ltd", "plc"]);
+
+// The domain a company registers: acme.com for careers.acme.com, and
+// acme.co.uk for careers.acme.co.uk. Null for an IP address, or a name too
+// short to have one.
+function registrableDomain(host) {
+  const h = host.toLowerCase().replace(/\.$/, "");
+  if (/^[\d.]+$/.test(h) || h.includes(":")) return null; // IPv4, or IPv6 like [::1]
+  const labels = h.split(".");
+  const shared = [...SHARED_HOSTS].find((s) => h === s || h.endsWith("." + s));
+  const n = shared ? shared.split(".").length + 1 : labels.at(-1).length === 2 && SECOND_LEVEL_LABELS.has(labels.at(-2)) ? 3 : 2;
+  return labels.length >= n ? labels.slice(-n).join(".") : null;
+}
+
+// Whether an email address is at domain `base` or one of its subdomains.
+function sentFrom(address, base) {
+  const at = address.lastIndexOf("@");
+  if (at < 0) return false;
+  const domain = address.slice(at + 1);
+  return domain === base || domain.endsWith("." + base);
 }
 
 async function inboxAddress() {
@@ -69,11 +216,23 @@ async function inboxAddress() {
   return (codeEmail || email).toLowerCase();
 }
 
-// Poll the inbox until pick(entries) returns something, or give up.
-async function pollInbox(pick, waitMs) {
-  const inbox = await inboxAddress();
+// Gmail is on, the user still agrees, and Chrome allows mail.google.com (asked
+// for when the user turns the Gmail option on).
+async function mayReadGmail() {
+  const { autoCode } = await chrome.storage.sync.get(DEFAULTS);
+  return !!autoCode && (await hasConsent()) && (await chrome.permissions.contains({ origins: [GMAIL_ORIGIN] }));
+}
+
+// Poll the inbox until pick(entries) returns something, or give up. Gmail
+// access, and whether the page that asked is still allowed, are checked again
+// every round, so turning Gmail or the extension off, excluding the site or
+// taking back consent stops a poll that's already running.
+async function pollInbox(pick, waitMs, stillAllowed) {
   const deadline = Date.now() + waitMs;
+  let inbox = null;
   for (;;) {
+    if (!(await mayReadGmail()) || (stillAllowed && !(await stillAllowed()))) return null;
+    inbox ??= await inboxAddress();
     const found = await readInbox(inbox);
     const hit = found && pick(found.entries);
     if (hit) return { ...found, hit };
@@ -82,24 +241,30 @@ async function pollInbox(pick, waitMs) {
   }
 }
 
-async function waitForCode({ since, from }) {
-  const found = await pollInbox((entries) => pickCode(entries, since, from), GIVE_UP_MS);
+// base: the domain the email must come from, or null for any sender.
+async function waitForCode({ since, from, base = null }, stillAllowed) {
+  const after = Math.max(Number(since) || 0, Date.now() - MAX_CODE_AGE_MS);
+  const found = await pollInbox((entries) => pickCode(entries, after, from, base), GIVE_UP_MS, stillAllowed);
   if (!found) return null;
   usedCodes.add(found.hit);
   return found.hit;
 }
 
-function newestMatching(entries, since, from, re) {
-  const fromRe = from ? new RegExp(from, "i") : null;
+function newestMatching(entries, since, from, re, base) {
+  // Plain words only (the site files send "amazon" and "workday"), so a page
+  // can't hand the worker a pattern of its own.
+  const words = String(from || "").replace(/[^a-z0-9 ]/gi, "");
+  const fromRe = words ? new RegExp(words, "i") : null;
   return entries
     .filter((e) => e.issued >= since - 60 * 1000) // allow for clock skew
     .filter((e) => !fromRe || fromRe.test(e.from))
+    .filter((e) => !base || sentFrom(e.address, base))
     .filter((e) => re.test(e.title + " " + e.summary))
     .sort((a, b) => b.issued - a.issued);
 }
 
-function pickCode(entries, since, from) {
-  for (const e of newestMatching(entries, since, from, CODE_EMAIL_RE)) {
+function pickCode(entries, since, from, base) {
+  for (const e of newestMatching(entries, since, from, CODE_EMAIL_RE, base)) {
     const code = extractCode(e.title + " " + e.summary);
     if (code && !usedCodes.has(code)) return code;
   }
@@ -112,11 +277,15 @@ function extractCode(text) {
 }
 
 // Find the newest verification email, open it in a background Gmail tab, take
-// its verification link, and open that link in the tab that asked.
-async function verifyFromEmail({ since, from, linkHost, waitMs = GIVE_UP_MS }, tabId) {
+// its verification link, and open that link in the tab that asked. base: the
+// domain the email must come from, or null for any sender. The page says how
+// long to wait, up to 3 minutes.
+async function verifyFromEmail({ since, from, linkHost, waitMs, base = null }, tabId, stillAllowed) {
+  const after = Math.max(Number(since) || 0, Date.now() - MAX_LINK_AGE_MS);
   const found = await pollInbox(
-    (entries) => newestMatching(entries, since, from, VERIFY_EMAIL_RE).find((e) => e.id && !usedEmails.has(e.id)),
-    waitMs
+    (entries) => newestMatching(entries, after, from, VERIFY_EMAIL_RE, base).find((e) => e.id && !usedEmails.has(e.id)),
+    Math.min(Number(waitMs) || GIVE_UP_MS, GIVE_UP_MS),
+    stillAllowed
   );
   if (!found) return { found: false };
   usedEmails.add(found.hit.id);
@@ -193,6 +362,7 @@ async function readInbox(inbox) {
     title: tag(e, "title"),
     summary: tag(e, "summary"),
     from: `${tag(e, "name")} ${tag(e, "email")}`,
+    address: tag(e, "email").trim().toLowerCase(), // the address alone: a display name can hold an "@" too
     issued: Date.parse(tag(e, "issued")),
   }));
   return { index, entries };

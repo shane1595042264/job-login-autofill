@@ -1,0 +1,6 @@
+# Only the server and the two pages it shows go into the image.
+*
+!server/package.json
+!server/*.mjs
+!PRIVACY.md
+!docs/SETUP.md

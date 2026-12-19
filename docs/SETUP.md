@@ -4,7 +4,7 @@ Takes about five minutes. You need a computer with Google Chrome; it doesn't wor
 
 ## 1. Install it
 
-**If you were sent a Chrome Web Store link:** sign in to Chrome with the Google account that was invited, open the link, and click **Add to Chrome**. Then go to step 2.
+**If you were sent a Chrome Web Store link:** open it in Chrome and click **Add to Chrome**. Then go to step 2.
 
 **Without the store:**
 
@@ -20,7 +20,7 @@ The settings page opens by itself.
 1. Read what the extension uses.
 2. Under **Where it runs**, keep **Job platforms only**.
 3. Turn on **Gmail** if you want codes entered for you.
-4. Click **Agree and turn on**.
+4. Click **Agree and turn on**. If you turned on Gmail, Chrome asks to let the extension read mail.google.com: choose **Allow**.
 
 ## 3. Add your details
 
@@ -42,7 +42,7 @@ Changes save as you type.
 
 1. Click the puzzle icon in Chrome's toolbar and pin **Job Application Login Auto-Fill**.
 2. Open a job on Workday or iCIMS and click **Apply**. The sign-in page should fill in and submit by itself.
-3. On a company's own career site, click the extension's icon, then **Add this site**.
+3. On a company's own career site, click the extension's icon, then **Add this site**, and choose **Allow** when Chrome asks.
 
 ## What it does without asking
 
@@ -57,10 +57,23 @@ Changes save as you type.
 - Work on every site. If one misbehaves, click the icon and choose **Remove this site** or **Exclude this site**.
 - Copy your login to another computer. Enter it on each one.
 
+## Something wrong? Send feedback
+
+1. On the page with the problem, click the extension's icon, then **Send feedback**. A small window opens.
+2. Write what happened, and on which site.
+3. Add pictures if they help, up to five:
+   - Paste a screenshot: on a Mac, **Control+Shift+Command+4** copies one, then **⌘V** pastes it. On Windows, **Windows+Shift+S**, then **Ctrl+V**.
+   - Drag a picture in, including the thumbnail a Mac shows after a screenshot.
+   - Click **Add a picture of the page you were on**.
+   - Or click **Turn on** next to **Offer screenshots I take**: each time you copy a screenshot and come back to the window, it asks whether to add it.
+4. Press **Send** (or **⌘Enter** / **Ctrl+Enter**). It becomes a ticket for the developer, and the window shows its number, such as JLAF-12.
+
+Nothing is sent until you press Send. Don't put your password in feedback.
+
 ## Optional: AI for unusual errors
 
-Sites word "wrong password" in many ways. Without AI, a keyword check handles most of them. To use AI, add your own key under **Settings → AI**. Don't share one key between people.
+Sites word "wrong password" in many ways. Without a key, Chrome's built-in model (where this Chrome has it) or a keyword check handles most of them. To use AI, add your own key under **Settings → AI**. Don't share one key between people.
 
 ## Updating
 
-Store version: updates by itself. ZIP version: download the ZIP again, replace the folder's contents, and click the reload arrow on the extension's card in `chrome://extensions`. Your details are kept as long as the folder stays in the same place.
+Store version: updates by itself. If an update changes what the extension uses, the settings page opens again: click **Agree and turn on**, and choose **Allow** if Chrome asks. ZIP version: download the ZIP again, replace the folder's contents, and click the reload arrow on the extension's card in `chrome://extensions`. Your details are kept as long as the folder stays in the same place.

@@ -1,0 +1,11 @@
+{
+  "name": "job-login-autofill-server",
+  "private": true,
+  "description": "Files feedback from the Job Application Login Auto-Fill extension as Jira tickets, and serves its privacy policy and setup guide.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  }
+}

@@ -7,10 +7,11 @@ A Chrome extension for job hunting. Applying to a job usually means a separate a
 ## What it does
 
 - **Fills and submits sign-in and create-account forms**: email, password, name, phone and country. It clicks **Sign In** or **Create Account** for you.
-- **Creates an account when sign-in fails.** If the site says the login doesn't exist, it switches to the create-account form. Known error messages are matched directly. For wording it hasn't seen before, an AI model reads the new error text and decides.
+- **Creates an account when sign-in fails.** If the site says the login doesn't exist, it switches to the create-account form. Known error messages are matched directly. For wording it hasn't seen before, an AI model reads the text that appeared after the sign-in (usually just the error) and decides.
 - **Reads verification codes and links from Gmail.** It uses your existing Gmail sign-in in Chrome, so no third party sees your mail. Off until you turn it on.
 - **Handles specific sites:** Workday, Amazon Jobs, iCIMS and SuccessFactors get their own handling. Every other site, Taleo included, uses a general form detector.
-- **Lets you limit where it runs.** New users start with job platforms only and add other sites from the popup. Or run it everywhere except a block list (banks, Google and so on).
+- **Lets you limit where it runs.** It runs on job platforms from the start; any other site needs your OK in Chrome first. Add sites one at a time from the popup, or run it everywhere except a block list (banks, Google and so on).
+- **Takes feedback.** **Send feedback** in the popup opens a small window: write what happened, paste or drag in screenshots (or have it offer each one you copy), and it becomes a ticket on the developer's Jira board.
 
 ## AI for unfamiliar error messages (optional)
 
@@ -20,7 +21,7 @@ Paste an API key under **Settings → AI**. The extension then:
 2. lists the models the key can use and tries the cheapest ones first;
 3. checks each model on a real failed-login message and keeps the first one that answers correctly.
 
-Each check sends only the new error text, with email addresses removed. Keys are encrypted on your computer. They are not synced, and the settings page shows only their last four characters.
+Each check sends only the text that appeared after the sign-in (usually just the error, at most 1,500 characters), with email addresses and your saved name and phone number blanked out. Keys are encrypted on your computer. They are not synced, and the settings page shows only their last four characters.
 
 Without a key, the extension uses Chrome's on-device model if your Chrome has one, and otherwise a keyword check.
 
@@ -35,15 +36,50 @@ Follow the [setup guide](docs/SETUP.md).
 | `manifest.json` | Extension manifest (MV3) |
 | `generic.js` | Form detection, filling, submitting, and failed-login detection for any site |
 | `sites/*.js` | Handling for Workday, Amazon Jobs, iCIMS and SuccessFactors |
-| `background.js` | Gmail code and link lookup; routes AI requests |
+| `background.js` | Gmail code and link lookup; routes AI requests; runs the content script on the sites Chrome allows |
 | `ai.js` | Provider detection, model ranking, and the AI judge |
 | `vault.js` | Encrypts the login and AI keys; records consent |
 | `options.*` | Settings page, including the first-run consent screen |
 | `popup.*` | Toolbar popup |
+| `feedback.*` | Feedback window: text, pictures, screenshot offers |
+| `server/` | The feedback server on Railway: files feedback as Jira tickets, and serves the privacy policy and setup guide (`Dockerfile` builds it) |
 
 ## Privacy
 
-Your login and API keys are encrypted on your computer and not synced. There is no server or tracking. See the [privacy policy](PRIVACY.md).
+Your login and API keys are encrypted on your computer and not synced. There's no tracking. The only thing that leaves for the developer is feedback you choose to send. See the [privacy policy](PRIVACY.md).
+
+## Feedback server
+
+`server/` has no dependencies. It runs on Node 22, which gets security fixes until April 30, 2027: move the `Dockerfile` to the next long-term version (Node 26) before then. Run its tests with `cd server && node --test`. It needs these variables to file tickets:
+
+| Variable | Value |
+|---|---|
+| `JIRA_SITE` | Your Atlassian site, such as `example.atlassian.net` |
+| `JIRA_BASE_URL` | Instead of `JIRA_SITE`, only for a scoped API token: `https://api.atlassian.com/ex/jira/<cloud id>` |
+| `JIRA_EMAIL`, `JIRA_TOKEN` | Best: a separate Atlassian account used only for this, with access to this Jira site only (on paid plans, give it just the permissions to create issues and attachments in this project), and an [API token](https://id.atlassian.com/manage-profile/security/api-tokens) made by that account. The token expires on the date you choose when you make it: set a reminder to replace it, because feedback stops working when it expires (the log shows "Jira refused the ticket: 401") |
+| `JIRA_PROJECT` | Project key (default `JLAF`) |
+| `JIRA_ISSUE_TYPE` | Issue type for new tickets (default `Bug`) |
+| `ALLOWED_EXTENSION_IDS` | Optional. Comma-separated extension IDs allowed to send feedback |
+
+Without them the pages still work and feedback answers "not switched on yet".
+
+### Deploying
+
+The live server is the `job-login-autofill` service in the Railway project `mayorly`, at https://job-login-autofill.up.railway.app. Its `JIRA_SITE`, `JIRA_EMAIL` and `JIRA_TOKEN` are references to the `mayorly-api` service's variables (`${{mayorly-api.JIRA_TOKEN}}` and so on), so both use one token. When that token is replaced, redeploy this service as well, or feedback fails with 401.
+
+To deploy a change, run this from the repository root:
+
+```sh
+npx @railway/cli up --service job-login-autofill --environment production --ci
+```
+
+The privacy policy and setup guide are read from the uploaded files, so a push to GitHub doesn't change the live pages, and neither does Railway's Redeploy button, which reuses the last upload.
+
+The code relies on these settings of the service. Keep them:
+
+- **One replica, Serverless off, CDN off.** The rate limits live in memory, so each extra replica would add its own allowance and sleeping would reset them, and the CDN would hide the sender's address.
+- **The domain.** The extension and the store listing use `job-login-autofill.up.railway.app`. Removing or renaming it breaks feedback and the privacy link for everyone who installed the extension.
+- **Health check `/health`, draining time 45 seconds.** A new deploy takes traffic only once it answers, and the old one has time to finish a ticket that's being filed.
 
 ## Credits
 

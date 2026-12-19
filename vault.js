@@ -109,7 +109,8 @@ async function moveOldAccount() {
 
 // Nothing is filled or read until the user agrees on the settings page. Raise
 // the number when the extension starts using data in a new way, to ask again.
-const CONSENT_VERSION = 1;
+// 2: feedback to the developer (3.2.0).
+const CONSENT_VERSION = 2;
 
 async function hasConsent() {
   const { consent } = await chrome.storage.local.get("consent");

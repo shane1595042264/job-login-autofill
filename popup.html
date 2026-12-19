@@ -11,6 +11,7 @@
     .site .state.on { color: #2e7d32; }
     .site .state.off { color: #c9372c; }
     #openSettings { margin-top: 10px; }
+    #feedback { margin-top: 6px; }
   </style>
 </head>
 <body>
@@ -26,9 +27,10 @@
     <div class="state" id="siteState"></div>
   </div>
   <button id="toggleSite" class="danger" hidden></button>
-  <div id="status" class="status"></div>
+  <div id="status" class="status" aria-live="polite"></div>
 
   <button id="openSettings" class="secondary">All settings…</button>
+  <button id="feedback" class="secondary">Send feedback</button>
 
   <script src="defaults.js"></script>
   <script src="popup.js"></script>
