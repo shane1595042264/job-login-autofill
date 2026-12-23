@@ -5,7 +5,12 @@
 // The site check runs on every tick so "Exclude this site" applies at once.
 const ACCOUNT_RETRY_MS = 5000;
 
-chrome.storage.sync.get(DEFAULTS, (data) => {
+// Chrome may load a page ahead of time, when the mouse only rests on its link.
+// Nothing happens there until the user opens it, or the extension would sign in,
+// or make an account, on a page nobody opened.
+const opened = new Promise((open) => (document.prerendering ? document.addEventListener("prerenderingchange", open, { once: true }) : open()));
+
+opened.then(() => chrome.storage.sync.get(DEFAULTS)).then((data) => {
   config = { ...ACCOUNT_DEFAULTS, ...data };
 
   const site = SITES.find((s) => s.matches(location.hostname)) || null;
@@ -16,7 +21,7 @@ chrome.storage.sync.get(DEFAULTS, (data) => {
   let account = "needed"; // "needed" | "asked" | "loaded"
   const loadAccount = () => {
     account = "asked";
-    sendToBackground({ type: "getAccount" }, (res) => {
+    sendToBackground({ type: "getAccount", around: SITE_AROUND }, (res) => {
       if (!res || res.error) return setTimeout(() => (account = "needed"), ACCOUNT_RETRY_MS);
       Object.assign(config, res);
       if (account === "asked") account = "loaded";

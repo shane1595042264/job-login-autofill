@@ -235,14 +235,17 @@ async function onlyTheseSites(listed) {
   stamp(ok ? "Saved" : "Saved. Chrome didn't allow everything again");
   showAccess();
 }
-$("blockedSites").addEventListener("input", debounced(() => save({ blockedSites: parseSites($("blockedSites").value) })));
+// newBlocksAdded: this list needs nothing from addNewBlockedSites (background.js).
+$("blockedSites").addEventListener("input", debounced(() => save({ blockedSites: parseSites($("blockedSites").value), newBlocksAdded: true })));
 $("sites").addEventListener("input", debounced(() => chrome.storage.sync.set({ sites: parseSites($("sites").value) }, () => (stamp("Saved"), showAccess()))));
 
-// Keep the lists current if the popup's Exclude button changes them meanwhile.
+// Keep the lists, and what Chrome still has to allow, current if the popup
+// changes them meanwhile.
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "sync") {
     if (changes.blockedSites && document.activeElement !== $("blockedSites")) $("blockedSites").value = changes.blockedSites.newValue.join("\n");
     if (changes.sites && document.activeElement !== $("sites")) $("sites").value = changes.sites.newValue.join("\n");
+    if (changes.sites || changes.siteMode || changes.autoCode) showAccess();
   }
   if (area === "local" && (changes.aiKeys || changes.aiPreferredProvider)) renderKeys();
   // The AI page describes what happens with the AI switch as it is now.
@@ -339,7 +342,7 @@ async function renderKeys() {
       ? "AI is off, so no key is asked."
       : ""
     : inUse
-    ? `Asking ${PROVIDER_LABEL[inUse.provider]} (${inUse.preferredModel || inUse.defaultModel}). Each check sends only the text that appeared after the sign-in, usually just the error (at most 1,500 characters): a small fraction of a cent.`
+    ? `Asking ${PROVIDER_LABEL[inUse.provider]} (${inUse.preferredModel || inUse.defaultModel}). Each check sends only the text that appeared after the sign-in or sign-up, usually just the error (at most 1,500 characters): a small fraction of a cent.`
     : keys.length
       ? "No key is working, so the extension falls back to Chrome's on-device AI or a keyword check."
       : "";

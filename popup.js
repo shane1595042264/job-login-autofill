@@ -87,6 +87,8 @@ $("toggleSite").addEventListener("click", async () => {
   // undo the first click's.
   if (busy) return;
   const key = cfg.siteMode === "allow" ? "sites" : "blockedSites";
+  // newBlocksAdded: a block list saved here needs nothing from addNewBlockedSites (background.js).
+  const save = (list) => chrome.storage.sync.set(key === "sites" ? { sites: list } : { blockedSites: list, newBlocksAdded: true });
   const before = cfg[key];
   // Listed but not allowed by Chrome yet: only Chrome's OK is missing.
   const allowOnly = siteEnabled(host, cfg) && !access;
@@ -98,11 +100,11 @@ $("toggleSite").addEventListener("click", async () => {
   try {
     // Not awaited: permissions.request has to be the first await, while the
     // click still counts.
-    const saving = next === before ? null : chrome.storage.sync.set({ [key]: next });
+    const saving = next === before ? null : save(next);
     if (origin) {
       const granted = await chrome.permissions.request({ origins: [origin] }).catch(() => false);
       if (!granted) {
-        if (saving) await chrome.storage.sync.set({ [key]: before });
+        if (saving) await save(before);
         return flash("Chrome didn't allow it, so nothing changed.");
       }
     }

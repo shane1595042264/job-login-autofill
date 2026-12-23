@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Job Application Login Auto-Fill",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "description": "Fills in and submits sign-in and create-account forms on job application sites, and can enter emailed verification codes from Gmail.",
   "permissions": [
     "storage",

@@ -57,7 +57,7 @@ ul{margin:6px 0;padding-left:20px} .files code{font-size:13px} .muted{color:#666
 </style></head><body>
 <h1>Submit ${esc(manifest.name)} ${esc(manifest.version)}</h1>
 <p class="muted">Built from CHROMEWEBSTORE.md. Each Copy button copies one field; paste it into the box with the same name. Files are in the repo folder (Finder shows them).</p>
-${step("1. Package", `<p>Open <a href="https://chrome.google.com/webstore/devconsole" target="_blank">the developer dashboard</a> (the account that publishes Mayorly), click <b>New item</b>, and choose:</p>${files([zip])}`)}
+${step("1. Package", `<p>Open <a href="https://chrome.google.com/webstore/devconsole" target="_blank">the developer dashboard</a> (the account that publishes Mayorly), open the item, then <b>Package</b>, then <b>Upload new package</b> (for a new item, click <b>New item</b> instead), and choose:</p>${files([zip])}`)}
 ${step("2. Store listing", `${field("Description", block("Description"))}
 <p><b>Category:</b> Workflow &amp; Planning &nbsp; <b>Language:</b> English &nbsp; <b>Mature content:</b> No</p>
 <p><b>Store icon:</b></p>${files(["icons/icon128.png"])}

@@ -48,13 +48,13 @@
         <div class="panel">
           <dl class="uses">
             <dt>Your job-site login</dt>
-            <dd>The email, password, name, phone and country you enter in settings. They are saved encrypted on this computer, and typed into sign-in and sign-up forms on the sites you allow.</dd>
+            <dd>The email, password, name, phone and country in your settings. The country is United States until you change it. They are saved encrypted on this computer, and typed into sign-in and sign-up forms on the sites you allow.</dd>
             <dt>Pages you visit</dt>
-            <dd>It looks for sign-in and sign-up forms on the sites you allow, clicks their Sign in and Create account buttons, and reads the error after a rejected sign-in. Forms it recognizes as newsletters, checkouts or account settings are left alone.</dd>
+            <dd>It looks for sign-in and sign-up forms on the sites you allow, clicks their buttons, such as Sign in and Create account, and after a sign-in or sign-up reads the text that newly appears, to see if it was rejected. Forms it recognizes as newsletters, checkouts or account settings are left alone.</dd>
             <dt>Terms and privacy notices</dt>
-            <dd>On Workday and SuccessFactors sign-up forms, and on iCIMS's first email step (used both to sign in and to sign up), it ticks the box or presses Accept for the employer's terms and privacy notice, which means you agree to them without reading them. On iCIMS it picks the narrowest consent: this job only. Only sign in leaves the sign-up forms' terms to you, but still ticks iCIMS's box, since that step also signs you in. To read and accept them yourself, turn off automatic submitting under Signing in.</dd>
+            <dd>On Workday and SuccessFactors sign-up forms, and on iCIMS's first email step (used both to sign in and to sign up), it ticks the box or presses Accept for the employer's terms and privacy notice, which means you agree to them without reading them. On any site, pressing a button such as Create account, Continue or Sign in can also accept terms printed beside it. On iCIMS it picks the narrowest consent: this job only. Only sign in leaves the sign-up forms' terms to you, but it still ticks iCIMS's box, and still presses Continue and Sign in, since those steps also sign you in. To read and accept them yourself, turn off automatic submitting under Signing in.</dd>
             <dt>AI</dt>
-            <dd>When a sign-in is rejected with wording it doesn't know, Chrome's built-in AI, if this Chrome has it, reads the text that newly appeared on the page (usually just the error, at most 1,500 characters) on this computer, and nothing is sent. If you add a key, that text goes to the AI provider whose key you added instead, with email addresses and your saved name and phone number blanked out. To turn this off, use "Read login errors with AI" on the AI page.</dd>
+            <dd>If a sign-in form is showing after a sign-in or sign-up, with new text in wording it doesn't know, Chrome's built-in AI, if this Chrome has it, reads that text (usually just the error, at most 1,500 characters) on this computer, and nothing is sent. If you add a key, that text goes to the AI provider whose key you added instead, with email addresses and your saved name and phone number blanked out. To turn this off, use "Read login errors with AI" on the AI page.</dd>
             <dt>Feedback, only if you send it</dt>
             <dd>What you write in the feedback window and any pictures you add go to the developer as a ticket, with the extension's version, your browser and operating system, and the site you were on unless you leave it out. Sending also gives the server your IP address: it keeps a scrambled form for about an hour to stop abuse, and its host, Railway, keeps routine request logs that include it.</dd>
           </dl>
@@ -77,7 +77,7 @@
             <input type="radio" name="startSiteMode" value="block">
             <span>
               <span class="switch-title">Every site except a block list</span>
-              <span class="switch-desc">Also covers companies' own career sites, but your job-site login is filled in and submitted on the sign-in and sign-up forms of any site that isn't on the list, shops and forums included, and an account is made there when a sign-in is rejected. The list starts with big email, sign-in, social and AI sites, PayPal, Venmo, four US banks and amazon.com; edit it under Sites. A Gmail code is used there only when the email comes from that site's own domain. Chrome asks you to allow access to all websites.</span>
+              <span class="switch-desc">Also covers companies' own career sites, but your job-site login is filled in and submitted on the sign-in and sign-up forms of any site that isn't on the list, shops and forums included, and an account is made there when a sign-in is rejected or a page has only a sign-up form. The list starts with big email, sign-in, social and AI sites, PayPal, Venmo, four US banks and amazon.com; edit it under Sites. A Gmail code is used there only when the email comes from that site's own domain. Chrome asks you to allow access to all websites.</span>
             </span>
           </label>
         </div>
@@ -172,7 +172,7 @@
           <label class="switch-row">
             <span>
               <span class="switch-title">Submit when every field is filled</span>
-              <span class="switch-desc">Clicks Sign in, Continue or Create account. Turned off, it fills in the fields (on Workday it may still open the email sign-in form) and leaves the rest to you: submitting, switching to Create account, ticking terms and consent boxes, and pressing Resend or opening Workday verification links. Application questions, and forms it recognizes as newsletters, checkouts or account settings, are left alone.</span>
+              <span class="switch-desc">Clicks Sign in, Continue, Send code or Create account. Turned off, it fills in the fields (on Workday it may still open the email sign-in form) and leaves the rest to you: submitting, switching to Create account, ticking terms and consent boxes, and pressing Resend or opening Workday verification links. Application questions, and forms it recognizes as newsletters, checkouts or account settings, are left alone.</span>
             </span>
             <input type="checkbox" class="switch" id="autoSubmit">
           </label>
@@ -188,7 +188,7 @@
             <input type="radio" name="mode" value="auto">
             <span>
               <span class="switch-title">Sign in, and create an account if that fails</span>
-              <span class="switch-desc">Recommended. A rejected sign-in leads to the site's New user or Create account link.</span>
+              <span class="switch-desc">Recommended. A rejected sign-in leads to the site's New user or Create account link. A page with only a sign-up form is filled in and submitted right away.</span>
             </span>
           </label>
           <label class="choice">
@@ -210,7 +210,7 @@
     </section>
 
     <!-- AI -->
-    <section data-view="ai" data-title="AI" data-subline="When a sign-in is rejected with wording the extension hasn't seen, AI reads the error and decides whether to create an account.">
+    <section data-view="ai" data-title="AI" data-subline="When a page answers a sign-in or sign-up with wording the extension hasn't seen, AI reads it and decides whether to create an account.">
       <div class="row">
         <div class="row-label">
           <h2>Use AI</h2>
@@ -229,7 +229,7 @@
       <div class="row">
         <div class="row-label">
           <h2>API keys</h2>
-          <p>Paste a key from one of the providers listed below. The provider is worked out from the key, the cheapest model that answers is chosen, and the key stays on this computer. On a free plan the provider may let its staff read what's sent (Google's free Gemini plan does), so use a paid key if that matters to you.</p>
+          <p>Paste a key from one of the providers listed below. The provider is worked out from the key, the cheapest model that answers is chosen, and the key is saved only on this computer and sent only to that provider. On a free plan the provider may let its staff read what's sent (Google's free Gemini plan does), so use a paid key if that matters to you.</p>
           <p class="row-summary" id="aiSummary"></p>
         </div>
         <div class="panel">
@@ -293,7 +293,7 @@
             <input type="radio" name="siteMode" value="block">
             <span>
               <span class="switch-title">Everywhere except these</span>
-              <span class="switch-desc">Big email, sign-in, social and AI sites, PayPal, Venmo, four US banks and amazon.com start on the list. On every other site your login is filled in and submitted on sign-in and sign-up forms, shops and forums included, and an account is made when a sign-in is rejected. Needs Chrome's OK for all websites.</span>
+              <span class="switch-desc">Big email, sign-in, social and AI sites, PayPal, Venmo, four US banks and amazon.com start on the list. On every other site your login is filled in and submitted on sign-in and sign-up forms, shops and forums included, and an account is made when a sign-in is rejected or a page has only a sign-up form. Needs Chrome's OK for all websites.</span>
             </span>
           </label>
           <label class="choice">

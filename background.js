@@ -35,7 +35,8 @@ const PAGES_ONLY = new Set(["saveAccount", "giveConsent", "aiAddKey", "aiRecheck
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   const handlers = {
-    getAccount: () => accountFor(sender),
+    getAccount: async () => ({ ...(await accountFor(sender)), submits: await submitsOf(sender, msg.around) }),
+    submitted: () => noteSubmit(sender, msg.step, msg.around).then(() => ({})),
     saveAccount: () => saveAccount(msg.account).then(() => ({})),
     giveConsent: () => giveConsent().then(() => ({})),
     getSetup: async () => ({ consented: await hasConsent(), hasLogin: await loadAccount().then((a) => !!(a.email && a.password)) }),
@@ -100,11 +101,25 @@ async function verifyEmailFor(sender, msg, pageOpen) {
 const ready = (async () => {
   await moveOldAccount();
   await encryptOldKeys();
+  await addNewBlockedSites();
 })().catch((err) => console.error("Couldn't move saved data over:", err));
 ready.then(moveOldGeminiKey);
 
+// A block list saved by a version before 3.2.1 lacks the sites added to the
+// default list since. Add them, once: newBlocksAdded is saved together with the
+// list, here and by every later save (options.js, popup.js), so a site the user
+// takes off stays off on every computer the list syncs to. With no saved list
+// the default one applies, and it has them.
+async function addNewBlockedSites() {
+  const { blockedSites, newBlocksAdded } = await chrome.storage.sync.get(["blockedSites", "newBlocksAdded"]);
+  if (!blockedSites || newBlocksAdded) return;
+  const missing = BLOCKED_SINCE_3_2_1.filter((site) => !hostMatches(site, blockedSites));
+  await chrome.storage.sync.set({ blockedSites: [...blockedSites, ...missing], newBlocksAdded: true });
+}
+
 // Ask for consent right after installing (or updating from a version that didn't).
-chrome.runtime.onInstalled.addListener(async () => {
+chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+  leaveOpenTabs = reason === "update" && !browserJustStarted;
   syncUserSites();
   if (!(await hasConsent())) chrome.runtime.openOptionsPage();
 });
@@ -114,10 +129,16 @@ chrome.runtime.onInstalled.addListener(async () => {
 // Chrome has allowed it: each added site in "Only these" mode, or every site in
 // "Everywhere except" mode. The registration follows the settings and the
 // permissions, and tabs already open on a newly allowed site get it at once.
+// An update clears the registration, but those sites aren't new: tabs open on
+// them stay as they are until they're reloaded, so nothing typed there is
+// overwritten and no sign-in is sent again. (An update that waited for Chrome
+// to restart finds only tabs that have just loaded, and those do get it.)
 
 const USER_SITES = "user-sites";
 const PLATFORM_MATCHES = chrome.runtime.getManifest().content_scripts.flatMap((c) => c.matches);
 
+let browserJustStarted = false;
+let leaveOpenTabs = false; // during the first registration after an update
 let syncing = Promise.resolve();
 function syncUserSites() {
   syncing = syncing.then(syncUserSitesNow).catch((err) => console.error("Couldn't update where the extension runs:", err));
@@ -129,6 +150,8 @@ async function syncUserSitesNow() {
   const matches = [];
   for (const origin of siteOrigins(cfg)) if (await chrome.permissions.contains({ origins: [origin] })) matches.push(origin);
   const [current] = await chrome.scripting.getRegisteredContentScripts({ ids: [USER_SITES] });
+  const skipOpenTabs = leaveOpenTabs;
+  leaveOpenTabs = false;
   if (!matches.length) {
     if (current) await chrome.scripting.unregisterContentScripts({ ids: [USER_SITES] });
     return;
@@ -137,37 +160,41 @@ async function syncUserSitesNow() {
   if (current) await chrome.scripting.updateContentScripts([script]);
   else await chrome.scripting.registerContentScripts([script]);
   const added = matches.filter((m) => !current?.matches.includes(m));
-  if (added.length) await injectIntoOpenTabs(added, cfg);
+  // Not awaited: a tab that is still loading, or showing a dialog, may not
+  // answer for a long time, and the next change must not wait for it.
+  if (added.length && !skipOpenTabs) injectIntoOpenTabs(added, cfg);
 }
 
 // Tabs already open on a site that was just allowed get the content script
 // now, rather than after a reload. Only frames on sites these settings let it
-// fill get it, so an ad or payment frame from another site is left alone. Job
+// fill get it (accountFor decides which of them also get the login). Job
 // platforms are skipped (the manifest covers them), and so are frames that
 // have it already.
 async function injectIntoOpenTabs(patterns, cfg) {
   const tabs = await chrome.tabs.query({ url: patterns }).catch(() => []);
-  for (const tab of tabs) {
-    try {
-      if (onJobPlatform(new URL(tab.url).hostname)) continue;
-      const frames = await chrome.scripting.executeScript({
-        target: { tabId: tab.id, allFrames: true },
-        func: () => [typeof registerSite === "function", location.hostname],
-      });
-      const missing = frames
-        .filter(({ result }) => {
-          const [hasScript, host] = Array.isArray(result) ? result : [];
-          return hasScript === false && !!host && !onJobPlatform(host) && siteEnabled(host, cfg);
-        })
-        .map((f) => f.frameId);
-      if (missing.length) await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: missing }, files: CONTENT_SCRIPTS });
-    } catch {
-      // A tab Chrome won't script (the Web Store, an error page): leave it.
-    }
-  }
+  await Promise.all(tabs.map((tab) => injectIntoTab(tab, cfg).catch(() => {}))); // a tab Chrome won't script (the Web Store, an error page): leave it
 }
 
-chrome.runtime.onStartup.addListener(syncUserSites);
+async function injectIntoTab(tab, cfg) {
+  if (onJobPlatform(new URL(tab.url).hostname)) return;
+  const frames = await chrome.scripting.executeScript({
+    target: { tabId: tab.id, allFrames: true },
+    func: () => [typeof registerSite === "function", location.hostname],
+  });
+  const missing = frames
+    .filter(({ result }) => {
+      const [hasScript, host] = Array.isArray(result) ? result : [];
+      return hasScript === false && !!host && !onJobPlatform(host) && siteEnabled(host, cfg);
+    })
+    .map((f) => f.frameId);
+  if (missing.length) await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: missing }, files: CONTENT_SCRIPTS });
+}
+
+chrome.runtime.onStartup.addListener(() => {
+  browserJustStarted = true;
+  leaveOpenTabs = false;
+  syncUserSites();
+});
 chrome.permissions.onAdded.addListener(syncUserSites);
 chrome.permissions.onRemoved.addListener(syncUserSites);
 chrome.storage.onChanged.addListener((changes, area) => {
@@ -178,15 +205,69 @@ chrome.storage.onChanged.addListener((changes, area) => {
 // so a web page can't pass for one.
 const fromOwnPage = (sender) => !!sender.url?.startsWith(chrome.runtime.getURL(""));
 
+// Hiring systems, besides the job platforms, that employers show in a frame on
+// their own site.
+const HIRING_SYSTEMS = [
+  "applicantpro.com", "applicantstack.com", "applytojob.com", "ashbyhq.com", "bamboohr.com", "breezy.hr", "clearcompany.com",
+  "csod.com", "dayforcehcm.com", "eightfold.ai", "governmentjobs.com", "greenhouse.io", "hrmdirect.com", "isolvedhire.com",
+  "jobdiva.com", "lever.co", "njoyn.com", "pageuppeople.com", "paycomonline.net", "peopleadmin.com", "recruitee.com",
+  "recruiting.adp.com", "recruiting.paylocity.com", "recruiting.ultipro.com", "recruiting2.ultipro.com", "selectminds.com",
+  "silkroad.com", "smartrecruiters.com", "teamtailor.com", "workable.com",
+];
+
+// Whether these settings let the page or frame that sent a message have the
+// login. "Only these" goes by the frame's own address. In "everywhere except"
+// mode the script also runs in other companies' frames inside a page, such as
+// ads and trackers, and those get nothing: a frame has to be on the page's own
+// site, a job platform, another hiring system or a site the user added, and the
+// page around it must not be on the block list. A page Chrome loads ahead of
+// time gets nothing until it's opened (content.js doesn't ask before that).
+// Chrome sets everything read here, not the page.
+function frameAllowed(sender, cfg) {
+  if (sender.documentLifecycle === "prerender") return false;
+  const host = hostOf(sender.url);
+  if (!siteEnabled(host, cfg)) return false;
+  if (cfg.siteMode === "allow" || sender.frameId === 0) return true;
+  const page = hostOf(sender.tab?.url); // "" if Chrome won't say, as for an http page
+  if (page && !siteEnabled(page, cfg)) return false;
+  if (hostMatches(host, [...DEFAULT_SITES, ...CAREER_PAGES_ONLY, ...HIRING_SYSTEMS, ...cfg.sites])) return true;
+  const site = registrableDomain(host);
+  return host === page || (!!site && site === registrableDomain(page));
+}
+
 // Who gets the login: our own settings page always; a web page only once the
 // user has agreed, autofill is on for that site, and the connection is encrypted.
 async function accountFor(sender) {
   if (fromOwnPage(sender)) return loadAccount();
+  if (sender.documentLifecycle === "prerender") throw new Error("This page isn't open yet."); // it asks again
   const cfg = await chrome.storage.sync.get(DEFAULTS);
   const { protocol, hostname } = new URL(sender.url);
   const secure = protocol === "https:" || /^(localhost|127\.0\.0\.1)$/.test(hostname);
-  if (!secure || platformSkipsPage(sender.url) || !cfg.enabled || !siteEnabled(hostname, cfg) || !(await hasConsent())) return ACCOUNT_DEFAULTS;
+  if (!secure || platformSkipsPage(sender.url) || !cfg.enabled || !frameAllowed(sender, cfg) || !(await hasConsent())) return ACCOUNT_DEFAULTS;
   return loadAccount();
+}
+
+// Which steps were submitted in each tab lately, so that a sign-in page that
+// comes back after a refusal isn't sent again. The page has the same list in its
+// session storage (generic.js), but some sites empty that on their sign-in page,
+// and then it would be sent over and over. Like that list, each site around a
+// frame has its own. Kept in memory only.
+const SUBMITS_KEPT_MS = 10 * 60 * 1000;
+const submitsKey = ({ tab, url }, around) => `submits:${tab.id}:${new URL(url).origin}${typeof around === "string" ? ` in ${around.slice(0, 200)}` : ""}`;
+
+async function submitsOf(sender, around) {
+  if (!sender.tab || fromOwnPage(sender)) return {};
+  const key = submitsKey(sender, around);
+  return (await chrome.storage.session.get(key))[key] || {};
+}
+
+async function noteSubmit(sender, step, around) {
+  if (!sender.tab || typeof step !== "string") return;
+  const lately = (list) => Object.fromEntries(Object.entries(list).filter(([, at]) => Date.now() - at < SUBMITS_KEPT_MS).slice(-20));
+  const mine = lately(await submitsOf(sender, around));
+  await chrome.storage.session.set({ [submitsKey(sender, around)]: { ...mine, [step.slice(0, 200)]: Date.now() } });
+  const all = Object.entries(await chrome.storage.session.get(null));
+  await chrome.storage.session.remove(all.filter(([key, list]) => key.startsWith("submits:") && !Object.keys(lately(list)).length).map(([key]) => key));
 }
 
 // Whether a page may have Gmail read for it, and whose email counts: only an
@@ -280,8 +361,7 @@ function workdayTenant(href) {
 async function pageAllowed(sender) {
   if (!sender.url) return null;
   const cfg = await chrome.storage.sync.get(DEFAULTS);
-  const { protocol, hostname } = new URL(sender.url);
-  if (protocol !== "https:" || platformSkipsPage(sender.url) || !cfg.enabled || !siteEnabled(hostname, cfg) || !(await hasConsent())) return null;
+  if (new URL(sender.url).protocol !== "https:" || platformSkipsPage(sender.url) || !cfg.enabled || !frameAllowed(sender, cfg) || !(await hasConsent())) return null;
   return cfg;
 }
 
@@ -291,8 +371,15 @@ const SHARED_HOSTS = new Set([
   "github.io", "gitlab.io", "pages.dev", "workers.dev", "web.app", "firebaseapp.com", "appspot.com", "herokuapp.com",
   "netlify.app", "vercel.app", "onrender.com", "up.railway.app", "fly.dev", "glitch.me", "surge.sh", "azurewebsites.net",
   "cloudfront.net", "amazonaws.com", "blogspot.com", "wordpress.com", "wixsite.com", "squarespace.com", "myshopify.com",
-  "zendesk.com", "freshdesk.com", "ngrok.io", "ngrok-free.app", "repl.co", "replit.app",
+  "zendesk.com", "freshdesk.com", "ngrok.io", "ngrok-free.app", "repl.co", "replit.app", "webflow.io", "run.app",
+  "azurestaticapps.net", "windows.net", "elasticbeanstalk.com", "weebly.com", "square.site", "carrd.co", "framer.app",
+  "framer.website", "notion.site", "me.uk", "gr.jp", "idv.tw",
 ]);
+// Under these the address has more parts (a region, a storage bucket), so only
+// exactly the same host is the same site.
+const SHARED_WHOLE_HOST = [
+  "amazonaws.com", "run.app", "azurestaticapps.net", "appspot.com", "azurewebsites.net", "windows.net", "elasticbeanstalk.com", "ngrok.io",
+];
 
 // Country domains that sell names one level down, like acme.co.uk or acme.com.au.
 const SECOND_LEVEL_LABELS = new Set(["co", "com", "net", "org", "ac", "gov", "edu", "ne", "or", "go", "ltd", "plc"]);
@@ -305,6 +392,7 @@ const sharedHost = (h) => [...SHARED_HOSTS].find((s) => h === s || h.endsWith(".
 function registrableDomain(host) {
   const h = host.toLowerCase().replace(/\.$/, "");
   if (/^[\d.]+$/.test(h) || h.includes(":")) return null; // IPv4, or IPv6 like [::1]
+  if (hostMatches(h, SHARED_WHOLE_HOST)) return h;
   const labels = h.split(".");
   const shared = sharedHost(h);
   const n = shared ? shared.split(".").length + 1 : labels.at(-1).length === 2 && SECOND_LEVEL_LABELS.has(labels.at(-2)) ? 3 : 2;

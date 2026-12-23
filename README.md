@@ -10,7 +10,7 @@ A Chrome extension for job hunting. Applying to a job usually means a separate a
 - **Creates an account when sign-in fails.** If the site says the login doesn't exist, it switches to the create-account form. Known error messages are matched directly. For wording it hasn't seen before, an AI model reads the text that appeared after the sign-in (usually just the error) and decides.
 - **Reads verification codes from Gmail, and opens Workday's verification links.** It uses your existing Gmail sign-in in Chrome, so no third party sees your mail. Only email from the job site or its hiring platform counts, or, for a code on a job platform, the employer's .com, .net or .org domain. A Workday link must lead back to the same employer's Workday site; that employer's emails are opened first, and at most one other employer's per search. Off until you turn it on.
 - **Handles specific sites:** Workday, Amazon Jobs, iCIMS and SuccessFactors get their own handling. Every other site, Taleo included, uses a general form detector.
-- **Lets you limit where it runs.** It runs on job platforms from the start; any other site needs your OK in Chrome first. Add sites one at a time from the popup, or run it everywhere except a block list (big email, sign-in, social and AI sites, PayPal, Venmo, four US banks and amazon.com), which means your job-hunt login is filled in and submitted on the sign-in and sign-up forms of any other site, and accounts are made there when a sign-in is rejected.
+- **Lets you limit where it runs.** It runs on job platforms from the start; any other site needs your OK in Chrome first. Add sites one at a time from the popup, or run it everywhere except a block list (big email, sign-in, social and AI sites, PayPal, Venmo, four US banks and amazon.com), which means your job-hunt login is filled in and submitted on the sign-in and sign-up forms of any other site, and accounts are made there when a sign-in is rejected or a page has only a sign-up form. Other companies' frames inside a page, such as ads, get nothing unless they're on a job platform, another hiring system it knows, or a site you added.
 - **Takes feedback.** **Send feedback** in the popup opens a small window: write what happened, paste or drag in screenshots, and it becomes a ticket on the developer's Jira board.
 
 ## AI for unfamiliar error messages (optional)
@@ -21,7 +21,7 @@ Paste an API key under **Settings → AI**. The extension then:
 2. lists the models the key can use and tries the cheapest ones first;
 3. checks each model on a sample failed-login message and keeps the first one that answers (the AI page shows how it read that message).
 
-After a rejected sign-in with an unfamiliar error, it sends only the text that appeared after the sign-in (usually just the error, at most 1,500 characters), with email addresses and your saved name and phone number blanked out. Keys are encrypted on your computer. They are not synced, and the settings page shows only their last four characters.
+If a sign-in form is showing after a sign-in or sign-up, with new text in unfamiliar wording, it sends only that text (usually just the error, at most 1,500 characters), with email addresses and your saved name and phone number blanked out. Keys are encrypted on your computer. They are not synced, and the settings page shows only their last four characters.
 
 Without a key, the extension uses Chrome's on-device model if your Chrome has one, and otherwise a keyword check.
 

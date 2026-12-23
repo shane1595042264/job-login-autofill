@@ -1,8 +1,9 @@
 "use strict";
 
 // iCIMS (*.icims.com, usually inside an iframe): email + privacy consent ->
-// Next (guarded by an invisible hCaptcha, which may ask you to solve it), then a
-// "Candidate Profile" form, which the generic filler leaves to you.
+// Next (guarded by an invisible hCaptcha, which may ask you to solve it). An
+// email it knows then signs in on login.icims.com, which the generic filler
+// handles; a new one gets a "Candidate Profile" form, which it leaves to you.
 registerSite({
   name: "icims",
   matches: (host) => /(^|\.)icims\.com$/.test(host),

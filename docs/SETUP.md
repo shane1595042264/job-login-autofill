@@ -30,7 +30,7 @@ On the **Account** page, enter:
 
 - **Email:** the one you apply with.
 - **Password:** a new one you use only for job sites, never your email's password. The same password goes to every company, so if one leaks, only job accounts are exposed. Use at least 12 characters with upper and lower case, a number and a symbol, so every site accepts it.
-- **Name, phone and country:** used when a site asks for them at sign-up.
+- **Name, phone and country:** used when a site asks for them at sign-up. The country starts as United States.
 
 Changes save as you type.
 
@@ -50,8 +50,8 @@ Changes save as you type.
 
 ## What it does without asking
 
-- It **creates an account** when a sign-in is rejected. To stop that: **Settings → Signing in → Only sign in**.
-- It **accepts the employer's terms and privacy notice** on Workday and SuccessFactors sign-up forms, and on iCIMS's first email step. To read and accept them yourself, turn off **Submit when every field is filled**.
+- It **creates an account** when a sign-in is rejected, or when a page has only a sign-up form. To stop that: **Settings → Signing in → Only sign in**.
+- It **accepts the employer's terms and privacy notice** on Workday and SuccessFactors sign-up forms, and on iCIMS's first email step. On any site, pressing a button such as **Create account**, **Continue** or **Sign in** can also accept terms printed beside it. To read and accept them yourself, turn off **Submit when every field is filled**.
 
 ## What it doesn't do
 

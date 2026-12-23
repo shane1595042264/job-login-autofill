@@ -37,6 +37,9 @@ function extensionAlive() {
   return !!chrome.runtime?.id;
 }
 
+// For a page inside a frame, the site of the page around it all.
+const SITE_AROUND = [...(location.ancestorOrigins || [])].pop();
+
 // Message the background worker. cb gets its reply, or null if it can't be reached.
 function sendToBackground(msg, cb) {
   if (!extensionAlive()) return cb(null);

@@ -1,27 +1,38 @@
 # Chrome Web Store submission
 
-> Last updated: 2026-12-19, for version 3.2.0
+> Last updated: 2026-12-23, for version 3.2.1
+
+**In the store since December 20, 2026:** https://chromewebstore.google.com/detail/hopefbhjgkjlbdfjomgjiikfmdijldkc (public; item ID `hopefbhjgkjlbdfjomgjiikfmdijldkc`). A new version is an update to that item, never a new item.
 
 Everything the [developer dashboard](https://chrome.google.com/webstore/devconsole) asks for, in the order it asks, ready to paste. Each grey box is one field: click in it, select all, copy. `node scripts/check-listing.mjs` checks these texts against the store's limits; run it after any change.
 
 ## Before you submit
 
-All five must pass, just before you submit. Check 1 and 2 in a private window:
+All four must pass, just before you submit. Check 1 and 2 in a private window:
 
-1. **The privacy policy is live:** https://job-login-autofill.up.railway.app/privacy opens and says "Last updated: December 19, 2026". The server must be deployed first; a push to GitHub doesn't update it.
+1. **The privacy policy is live:** https://job-login-autofill.up.railway.app/privacy opens and says "Last updated: December 23, 2026". https://job-login-autofill.up.railway.app/setup must match [docs/SETUP.md](docs/SETUP.md) too. The server must be deployed first ([README](README.md#deploying)); a push to GitHub doesn't update it.
 2. **The reviewer guide is current:** https://github.com/shane1595042264/job-login-autofill/blob/main/docs/TESTING.md opens and says "Last updated: December 19, 2026". A push to `main` puts it there.
-3. **The package is current:** run `sh package.sh` in the repo, and upload the file it prints, `dist/job-login-autofill-3.2.0.zip`. `dist/` isn't in git, so an older ZIP there may be stale.
-4. **Feedback files a ticket.** Done on December 18, 2026: the deployed server filed JLAF-1 and JLAF-2 from the packaged extension. Delete both in Jira. A redeploy that changes only the policy or setup pages leaves this working. Check again only if the server code or its Railway settings change, or if ALLOWED_EXTENSION_IDS is set: send a test from the Send feedback window of the unpacked extension. It must show a new ticket number such as JLAF-3, not "Feedback isn't switched on yet."; then delete that ticket. The settings it needs: JIRA_SITE (or JIRA_BASE_URL), JIRA_EMAIL and JIRA_TOKEN are set, and the deploy log says "feedback on". They point at mayorly-api's Jira settings, so after replacing that token, redeploy this service too, and make sure the token doesn't expire during review. ALLOWED_EXTENSION_IDS is empty, or lists both your unpacked copy's ID and the item ID the dashboard shows after upload (they differ, because the manifest has no key). Leave these settings alone until review finishes.
-5. **The contact email is fine to show:** the developer account's contact email (Account, in the dashboard) is shown on the listing, and the privacy policy sends people to it. Make sure it's an address you read and are happy to make public.
+3. **The package is current:** run `sh package.sh` in the repo, and upload the file it prints, `dist/job-login-autofill-3.2.1.zip`. `dist/` isn't in git, so an older ZIP there may be stale: the 3.2.0 that was published is a build from the day before its last fixes.
+4. **Feedback files a ticket.** Done on December 18, 2026: the deployed server filed JLAF-1 and JLAF-2 from the packaged extension (both since deleted). A redeploy that changes only the policy or setup pages leaves this working. Check again only if `server/server.mjs`, `server/feedback.mjs` or the Railway settings change, or if ALLOWED_EXTENSION_IDS is set: send a test from the Send feedback window of the unpacked extension. It must show a new ticket number such as JLAF-3, not "Feedback isn't switched on yet."; then delete that ticket. The settings it needs: JIRA_SITE (or JIRA_BASE_URL), JIRA_EMAIL and JIRA_TOKEN are set, and the deploy log says "feedback on". They point at mayorly-api's Jira settings, so after replacing that token, redeploy this service too, and make sure the token doesn't expire during review. ALLOWED_EXTENSION_IDS is empty, or lists both your unpacked copy's ID and the store item's ID above (they differ, because the manifest has no key). Leave these settings alone until review finishes.
 
 The developer account is the one that publishes Mayorly. Its registration fee, contact email and trader status are already done, and apply to this item too.
 
 ## Submit, step by step
 
-Chrome doesn't let extensions or embedded browsers operate the dashboard, so these clicks are done by hand. For one-click pasting, run `node scripts/submit-helper.mjs` and open `dist/submit-helper.html`: every field below, in this order, with a Copy button.
+Chrome doesn't let extensions script the dashboard, so Claude in Chrome can't operate it; the Aside browser can. By hand, run `node scripts/submit-helper.mjs` and open `dist/submit-helper.html`: every field below, in this order, with a Copy button.
+
+**For an update,** the usual case:
+
+1. Raise `version` in `manifest.json`, then do [Before you submit](#before-you-submit).
+2. Open the dashboard, signed in with the account that publishes Mayorly, and open this item.
+3. **Package** (left menu): click **Upload new package** and choose the ZIP. The draft must then show the new version and exactly the manifest's permissions.
+4. Compare **Store listing**, **Privacy**, **Distribution** and **Test instructions** with the texts below, and change only what differs. The box for a permission the new package no longer asks for goes away by itself. For 3.2.1, also replace screenshot 4 with `store-assets/4-signing-in.png`.
+5. Click **Submit for review**, leave **Publish automatically after review** on, and confirm. The published version stays up until the new one is approved, and then everyone gets it automatically.
+
+**For a new item,** or to check every field:
 
 1. Open https://chrome.google.com/webstore/devconsole, signed in with the account that publishes Mayorly.
-2. Click **New item** (top right), choose `dist/job-login-autofill-3.2.0.zip`, and wait for it to upload.
+2. Click **New item** (top right), choose the ZIP `package.sh` printed, and wait for it to upload.
 3. **Store listing** (left menu):
    1. **Description:** paste [Description](#description).
    2. **Category:** Workflow & Planning. **Language:** English.
@@ -38,10 +49,10 @@ Chrome doesn't let extensions or embedded browsers operate the dashboard, so the
    4. **Data usage:** tick exactly the boxes in [Data usage](#data-usage), then tick all three statements under them.
    5. **Privacy policy URL:** `https://job-login-autofill.up.railway.app/privacy`
    6. Click **Save draft**.
-5. **Distribution** (left menu): **Payments:** Free of charge. **Visibility:** Unlisted (she installs it from the link; it doesn't show in search), or Public if you want it findable. Both get the same review, and you can change it later. **Distribution:** All regions. Click **Save draft**.
+5. **Distribution** (left menu): **Payments:** Free of charge. **Visibility:** Public. **Distribution:** All regions. Click **Save draft**.
 6. **Test instructions** (left menu): leave username and password empty, paste [Test instructions](#test-instructions) into **Additional instructions**, and click **Save draft**.
 7. Click **Submit for review** (top right). Leave **Publish automatically after review** on, then confirm.
-8. Once it's published, open the item's store page, copy its link, and send it to her with [docs/SETUP.md](docs/SETUP.md) (also at https://job-login-autofill.up.railway.app/setup).
+8. Once it's published, send people the store link above and the setup guide: [docs/SETUP.md](docs/SETUP.md), also at https://job-login-autofill.up.railway.app/setup.
 
 If it's rejected, the email names a violation ID. Look it up at https://developer.chrome.com/docs/webstore/troubleshooting, fix that, and resubmit. Appeal only a verdict you believe is wrong; a violation can be appealed once.
 
@@ -65,9 +76,9 @@ What it does
 - Types your details into sign-in and sign-up forms, then presses the button. Forms it recognizes as newsletters, checkouts or account settings are left alone.
 - If a sign-in is rejected, it switches to registering instead.
 - With your OK, it checks Gmail for the code a site just sent and types it in; on Workday it opens the verification link instead.
-- On some hiring platforms, it ticks or accepts the employer's terms or privacy notice for you, on the registration form or the first email step. To accept them yourself, turn off automatic submitting.
+- On some hiring platforms, it ticks or accepts the employer's terms or privacy notice for you, on the registration form or the first email step. Elsewhere, the button it presses may accept terms printed beside it. To accept them yourself, turn off automatic submitting.
 - Works on Workday and several other job platforms once you turn it on. Anywhere else, Chrome asks you to allow it first: one website at a time, or all of them if you choose. With all of them, it logs in or registers on any login page not on your block list, shops and forums included.
-- Optional: add your own key from one of four supported AI providers. When a rejected login shows an error worded in a way the extension doesn't know, the text that newly appeared on the page (usually just that error) goes to that provider, with email addresses, your name and phone blanked out. The model only answers yes or no: whether to switch to registering.
+- Optional: add your own key from one of four supported AI providers. After a login or a new account, if login fields are showing next to new text the extension doesn't recognize (usually an error), that text goes to that provider, with email addresses, your name and phone blanked out. The model only answers yes or no: whether to switch to registering.
 - Send feedback: a small window where you describe a problem and paste or drag in screenshots. It reaches the developer as a ticket, with the domain of the tab you were on unless you leave it out.
 
 Your data
@@ -88,7 +99,7 @@ Fills in and submits sign-in and create-account forms with the one login the use
 ### storage
 
 ```text
-Saves what the user enters in the settings page: their job-site login (email, password, name, phone, country), encrypted on this computer and never synced; AI provider keys they add, also encrypted; their consent; and their preferences, site lists and the Gmail address to read codes from (Chrome's synced storage, so settings follow them). While Chrome is open it also keeps an unsent feedback draft, so closing the feedback window doesn't lose it.
+Saves what the user enters in the settings page: their job-site login (email, password, name, phone, country), encrypted on this computer and never synced; AI provider keys they add, also encrypted; their consent; and their preferences, site lists and the Gmail address to read codes from (Chrome's synced storage, so settings follow them). While Chrome is open it also keeps an unsent feedback draft, so closing the feedback window doesn't lose it, and a note of which steps it submitted in each tab, so a sign-in page that comes back after an error isn't sent again.
 ```
 
 ### activeTab
@@ -106,7 +117,7 @@ Runs only the extension's own packaged files, never code from elsewhere. 1) When
 ### Host permissions
 
 ```text
-The content script is declared only for ten job platforms that host employers' sign-in pages (myworkdayjobs.com, myworkdaysite.com, amazon.jobs, icims.com, taleo.net, brassring.com, avature.net, jobvite.com, successfactors.com, ns2cloud.com). There it fills in the user's saved login, presses Sign in or Create account, and reads the error after a rejected sign-in; it skips the staff sign-ins it knows. Other host access is optional, requested at runtime only when the user chooses it: one site via "Add this site"; mail.google.com for Gmail codes; one AI provider's API when they add a key; every https site (https://*/*) if they pick "Every site except a block list" or "Everywhere except these", because employers' career sign-ins run on hundreds of systems and domains. It then does the same on sign-in and sign-up forms of any site not on the block list, shops and forums included. The default list has big email, sign-in, social and AI sites, PayPal, Venmo, four US banks and amazon.com.
+The content script is declared only for ten job platforms that host employers' sign-in pages (myworkdayjobs.com, myworkdaysite.com, amazon.jobs, icims.com, taleo.net, brassring.com, avature.net, jobvite.com, successfactors.com, ns2cloud.com). There it fills in the user's saved login, presses Sign in or Create account, and reads what the page then says; it skips the staff sign-ins it knows. Other host access is optional, requested at runtime only when the user chooses it: one site via "Add this site"; mail.google.com for Gmail codes; one AI provider's API when they add a key; every https site (https://*/*) if they pick "Every site except a block list" or "Everywhere except these", because employers' career sign-ins run on hundreds of systems and domains. It then does the same on sign-in and sign-up forms of any site not on the block list, shops and forums included. The default list has big email, sign-in, social and AI sites, PayPal, Venmo, four US banks and amazon.com.
 ```
 
 ### Data usage
@@ -118,7 +129,7 @@ The store counts data an extension handles even when it stays on the computer. T
 - [x] **Personal communications:** unread Gmail messages read for a verification code or Workday link (only if turned on), and the words of feedback sent to the developer.
 - [x] **Location:** the country the user saves for sign-up forms; and the feedback server sees the sender's IP address (the server keeps only a salted hash, in memory, dropped about an hour after their last feedback, to limit abuse; Railway's request logs also record it, with the browser's user agent, for as long as Railway keeps them).
 - [x] **Web history:** the name of the site the user was on, sent with feedback unless they leave it out.
-- [x] **Website content:** page text read to find sign-in forms and errors; the text that appears after a rejected sign-in (usually the error) sent to the user's own AI provider; a picture of the page if they add one to feedback.
+- [x] **Website content:** page text read to find sign-in forms and errors; the text that newly appears after a sign-in or sign-up (usually the error) sent to the user's own AI provider; a picture of the page if they add one to feedback.
 
 Leave unticked: health information, financial and payment information, user activity. Tick all three statements: not sold to third parties, not used for purposes unrelated to the single purpose, not used to determine creditworthiness or for lending.
 
@@ -157,14 +168,15 @@ The screenshots use made-up details (Jane Doe, careers.example.com) and show the
 
 ## What to expect from review
 
-- No site access is granted at install beyond the ten job platforms. Everything broader is optional and asked for when the user picks it. But the manifest still lists https://*/* under optional host permissions, a pattern Google says can lengthen review, and this is a new item, so allow for a longer first review.
+- No site access is granted at install beyond the ten job platforms. Everything broader is optional and asked for when the user picks it. But the manifest still lists https://*/* under optional host permissions, a pattern Google says can lengthen review.
 - One clear purpose, every permission explained, and a policy that matches the data answers.
 - The test steps need no account and no key. The only thing they send is the test feedback in section 4 of TESTING.md.
-- First reviews usually take a few days. Don't cancel and resubmit while it's pending; that starts the queue over.
+- The first version was submitted on December 19, 2026 and was public by December 20. Allow a few days all the same. Don't cancel and resubmit while a version is pending; that starts the queue over.
 
 ## Version history
 
 | Version | Date | Changes | Status |
 |---|---|---|---|
-| 3.2.0 | 2026-12-19 | Send feedback window (pictures shown full size, photo details removed, Jira tickets; no clipboard permission); only job platforms at install, other sites, Gmail and AI asked for at runtime; fills only sign-in, sign-up and verification-code forms (forms it recognizes as newsletters, checkouts, contact forms or account settings left alone; name, phone and country only in sign-up forms; "Only sign in" never submits a sign-up form); skips the staff sign-ins it knows (Workday for employees, SAP's company sign-in, recruiter pages on BrassRing, Jobvite, Taleo and iCIMS, SuccessFactors outside career pages); Gmail codes only from the site's own domain, its job platform or, on a job platform, the employer's .com, .net or .org domain; verification links only on Workday, from Workday's email, leading back to the same employer's site, over HTTPS, opened by the page itself; with automatic submitting off it submits nothing, presses no Resend and opens no links (Workday may still open its email sign-in form); block list adds Yahoo, AOL, Proton, Outlook and Hotmail; the built-in default is now job platforms only too (the consent screen already preselected it); Workday verification emails: that employer's first, at most one other employer's per search, and the search stops when the page closes; Taleo Business Edition and iCIMS staff sign-ins skipped; the AI page follows the AI switch; the AI is asked at most 3 times per sign-in, only about text that appears within 2 minutes of it; every-site mode stated in the listing, privacy fields and policy; name and phone blanked out before AI; policy hosted on Railway | Not submitted |
+| 3.2.1 | 2026-12-23 | What the published 3.2.0 lacks. No clipboard permission (the feedback window reminds you to paste a screenshot instead); fills only sign-in, sign-up and verification-code forms (forms it recognizes as newsletters, checkouts, contact forms or account settings left alone; name, phone and country only in sign-up forms; "Only sign in" leaves the sign-up forms it recognizes to you); skips the staff sign-ins it knows (Workday for employees, SAP's company sign-in, recruiter pages on BrassRing, Jobvite, Taleo, Taleo Business Edition and an employer's own iCIMS address, SuccessFactors outside career pages), but not login.icims.com, where applicants enter their password too; Gmail codes only from the site's own domain, its job platform or, on a job platform, the employer's .com, .net or .org domain; verification links only on Workday, from Workday's email, leading back to the same employer's site, over HTTPS, opened by the page itself; that employer's email first, at most one other employer's per search, and the search stops when the page closes; with automatic submitting off it submits nothing, presses no Resend and opens no links (Workday may still open its email sign-in form); in every-site mode, other companies' frames inside a page, such as ads, get nothing unless they're on a job platform, another hiring system it knows or an added site, and no frame does on a blocked page; nothing happens on a page Chrome loads ahead of time until it's opened; a box of type email never gets the password because of its name (Indeed's did), nor does a passport number; the password no longer goes into a Delete account form whose button is off until it's typed; an update leaves the tabs already open as they are; feedback sent right after typing it doesn't come back as a draft; block list adds Yahoo, AOL, Proton, Outlook and Hotmail, once, also to a list someone had already edited; the built-in default is job platforms only (the consent screen already preselected it); the AI page follows the AI switch; the AI is asked at most 3 times after each sign-in or sign-up (a reload starts the count again), only about text that appears within 2 minutes of it; the password no longer goes into boxes that show it (country pickers, passport and "year of passing" boxes got it); a sign-in or sign-up button that is off until the form is filled no longer splits the form or sends it twice; "Send code", "Email me a link" and similar buttons are pressed on sign-in pages, and Guest, passkey, SSO and newsletter buttons beside the form's own aren't; on pages in other languages a form's own button is pressed on email-first steps too (Weiter, Continuer), unless its words or the page's heading are about something else it knows (deleting or changing an account, a guest, an event, a newsletter); where a sign-up has a code box with its own Verify button, Verify is pressed first, then Register, once each; the lost-password pages it recognizes are left alone, in other languages too; a page that comes back after an error isn't sent again, even if the site clears its own storage, but a second employer's sign-in at the same address (BrassRing, SuccessFactors, Taleo Business Edition) is | Not submitted yet |
+| 3.2.0 | 2026-12-18 | Send feedback window (pictures shown full size, screenshot offers, photo details removed, Jira tickets); only job platforms at install, other sites, Gmail and AI asked for at runtime; Gmail codes typed only on job platforms, listed sites, or a site whose own domain sent them; name and phone blanked out before AI; policy hosted on Railway | Published December 20, 2026 (commit 24126f0) |
 | 3.1.0 | 2026-12-16 | Consent screen, encrypted login and keys, job platforms only for new users, HTTPS only | Never submitted |

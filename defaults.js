@@ -58,6 +58,10 @@ const DEFAULT_BLOCKED_SITES = [
   "chatgpt.com",
 ];
 
+// Added to the default block list in 3.2.1; background.js adds them once to a
+// list the user had already edited.
+const BLOCKED_SINCE_3_2_1 = ["outlook.com", "hotmail.com", "yahoo.com", "aol.com", "proton.me"];
+
 // What gets typed into forms. Encrypted, on this computer only (vault.js).
 const ACCOUNT_DEFAULTS = {
   email: "",
@@ -140,10 +144,11 @@ const TALEO_STAFF_PATH_RE = /^\/(smartorg|enterprise)(\/|$)/i;
 // Taleo Business Edition's staff sign-in ("Customer Login"); its career pages
 // are under /<pod>/ats/careers/.
 const TBE_STAFF_PATH_RE = /^\/(MANAGER|login)(\/|$)|^\/dispatcher\/(login\.jsp|servlet\/)/i;
-// iCIMS: candidates use careers-<employer>.icims.com (a portal name, a dash,
-// then the employer, or a careers or jobs name); staff sign in at
-// <employer>.icims.com or login.icims.com, with no dash.
-const ICIMS_CANDIDATE_LABEL_RE = /^([^.]*-[^.]*|\w*careers?\d*|\w*jobs?\d*)$/i;
+// iCIMS: staff work on <employer>.icims.com. Applicants use
+// careers-<employer>.icims.com (a portal name, a dash, then the employer, or a
+// careers or jobs name), and pages under /jobs. Both enter their password on
+// login.icims.com, where nothing tells them apart, so that page is filled in.
+const ICIMS_CANDIDATE_LABEL_RE = /^([^.]*-[^.]*|login|\w*careers?\d*|\w*jobs?\d*)$/i;
 // SAP SuccessFactors also runs employers' own staff sign-in, so there the
 // extension works only on career pages: a career* host or a /career* path.
 const CAREER_PAGES_ONLY = ["successfactors.com", "successfactors.eu", "sapsf.com", "sapsf.eu", "sapsf.cn", "hr.cloud.sap", "hr.sapcloud.cn", "ns2cloud.com"];
@@ -159,7 +164,7 @@ function platformSkipsPage(url) {
     if (hostMatches(hostname, STAFF_SIGN_INS)) return true;
     if (hostMatches(hostname, ["taleo.net"]) && TALEO_STAFF_PATH_RE.test(pathname)) return true;
     if (hostMatches(hostname, ["tbe.taleo.net"]) && TBE_STAFF_PATH_RE.test(pathname)) return true;
-    if (hostMatches(hostname, ["icims.com"]) && !ICIMS_CANDIDATE_LABEL_RE.test(hostname.split(".")[0])) return true;
+    if (hostMatches(hostname, ["icims.com"]) && !ICIMS_CANDIDATE_LABEL_RE.test(hostname.split(".")[0]) && !/^\/jobs(\/|$)/.test(pathname)) return true;
     return hostMatches(hostname, CAREER_PAGES_ONLY) && !hostname.startsWith("career") && !pathname.startsWith("/career");
   } catch {
     return false;

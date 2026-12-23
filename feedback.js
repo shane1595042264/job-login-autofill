@@ -304,6 +304,7 @@ async function send() {
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok || !body.key) throw new Error(body.error || `The server answered ${res.status}. Try again in a minute.`);
+    clearTimeout(draftTimer); // or words sent right after typing them would be kept again
     await chrome.storage.session.remove(DRAFT).catch(() => {});
     $("shotHint").hidden = true;
     $("form").hidden = true;
