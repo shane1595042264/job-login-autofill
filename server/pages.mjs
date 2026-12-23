@@ -6,6 +6,7 @@ import { esc } from "./markdown.mjs";
 
 export const NAME = "Job Application Login Auto-Fill";
 export const REPO = "https://github.com/shane1595042264/job-login-autofill";
+const STORE = "https://chromewebstore.google.com/detail/hopefbhjgkjlbdfjomgjiikfmdijldkc";
 
 const STYLE = `
 :root { color-scheme: light dark; --bg: #ffffff; --text: #141414; --muted: #5d5f5c; --line: #e6e6e3; --panel: #f7f7f5; --accent: #2e6b4f; }
@@ -64,6 +65,7 @@ export const home = () =>
 <p class="lede">A Chrome extension that fills in and submits the sign-in and create-account forms that stand between you and a job application, using one login you keep for job hunting.</p>
 <p>Your login is encrypted on your computer and goes only to the sites you allow. Nothing is tracked. This server does two things: it shows these pages, and it passes on feedback you choose to send from the extension.</p>
 <nav class="links">
+  <a href="${STORE}">Add to Chrome</a>
   <a href="/setup">Setup guide</a>
   <a href="/privacy">Privacy policy</a>
   <a href="${REPO}">Source code</a>

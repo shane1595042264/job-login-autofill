@@ -27,7 +27,7 @@ Without a key, the extension uses Chrome's on-device model if your Chrome has on
 
 ## Install
 
-Follow the [setup guide](docs/SETUP.md).
+Follow the [setup guide](docs/SETUP.md). It starts from the [Chrome Web Store](https://chromewebstore.google.com/detail/hopefbhjgkjlbdfjomgjiikfmdijldkc), and covers moving from a ZIP copy and installing without the store.
 
 ## Files
 

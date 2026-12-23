@@ -4,14 +4,16 @@ Takes about five minutes. You need a computer with Google Chrome; it doesn't wor
 
 ## 1. Install it
 
-**If you were sent a Chrome Web Store link:** open it in Chrome and click **Add to Chrome**. Then go to step 2.
+**Already have the copy from the ZIP?** Do this first. Click its icon, then **All settings…**, and on the **Account** page click **Show** and write down your email and password (and any sites you added under **Sites**): removing the copy deletes them, and the store copy starts empty. A saved AI key can't be shown again, so have that ready too. Then open `chrome://extensions` and click **Remove** on the card with the reload arrow. With both copies on, a sign-up can be sent twice.
+
+**From the Chrome Web Store:** open [the extension's page](https://chromewebstore.google.com/detail/hopefbhjgkjlbdfjomgjiikfmdijldkc) in Chrome and click **Add to Chrome**. Updates install by themselves. Then go to step 2.
 
 **Without the store:**
 
-1. [Download the ZIP](https://github.com/shane1595042264/job-login-autofill/archive/refs/heads/main.zip) and double-click it to unpack it.
+1. [Download the ZIP](https://github.com/shane1595042264/job-login-autofill/archive/refs/heads/main.zip) and unpack it: on a Mac, double-click it; on Windows, right-click it and choose **Extract All**.
 2. Move the unpacked folder somewhere permanent, such as Documents. Chrome runs the extension from that folder, so deleting or moving it breaks the extension.
 3. In Chrome, open `chrome://extensions` and turn on **Developer mode** (top right).
-4. Click **Load unpacked** and choose the folder.
+4. Click **Load unpacked** and choose the folder that has `manifest.json` in it. On Windows that's often a folder inside one of the same name.
 
 ## 2. Turn it on
 
